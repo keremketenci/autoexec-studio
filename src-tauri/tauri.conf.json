@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Autoexec Studio",
+  "version": "1.0.0",
+  "identifier": "com.keremketenci.autoexecstudio",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Autoexec Studio",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 1024,
+        "minHeight": 640
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Utility",
+    "publisher": "Kerem Ketenci",
+    "copyright": "Copyright © 2026 Kerem Ketenci",
+    "shortDescription": "Manage Counter-Strike 2 settings as cfg files",
+    "longDescription": "Reads your Counter-Strike 2 settings, shows them like the in-game settings menu and writes them as modular cfg files executed by autoexec.cfg."
+  }
+}

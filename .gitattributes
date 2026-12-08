@@ -1,0 +1,7 @@
+# Keep LF line endings in the repository and in checkouts on every system
+* text=auto eol=lf
+
+# Binary files: never touch them
+*.png binary
+*.ico binary
+*.icns binary
