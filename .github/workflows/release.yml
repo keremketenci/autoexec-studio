@@ -1,8 +1,8 @@
-# Builds the Windows installers on GitHub's machines and
-# attaches them to a draft release. Runs when a version tag such as v0.1.0 is pushed, or by
-# hand from the Actions tab. Based on https://v2.tauri.app/distribute/pipelines/github/
-# Windows is the only target for now. Linux can be added to the matrix once the
-# Steam/CS2 path detection supports it (see src-tauri/src/platform/).
+# Builds the Windows installers (.exe, .msi) and the Linux packages (.deb, .rpm, .AppImage) on
+# GitHub's machines and attaches them to the release of the version in tauri.conf.json (a draft
+# when it does not exist yet; an existing release gets the files added). Runs when a version
+# tag such as v1.0.0 is pushed, or by hand from the Actions tab. Based on https://v2.tauri.app/distribute/pipelines/github/
+# Linux builds are not tested on a real machine yet (see src-tauri/src/platform/linux.rs).
 name: release
 
 on:
@@ -22,6 +22,9 @@ jobs:
       matrix:
         include:
           - platform: windows-latest
+            args: ""
+          # 22.04 rather than the newest: the AppImage then runs on older distributions too
+          - platform: ubuntu-22.04
             args: ""
     runs-on: ${{ matrix.platform }}
 
@@ -61,7 +64,9 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Autoexec Studio v__VERSION__
-          releaseBody: Windows installers.
+          releaseBody: |
+            Windows: Autoexec Studio_x.y.z_x64-setup.exe (or the .msi).
+            Linux (not tested on a real machine yet): .AppImage, .deb or .rpm.
           # A draft is only visible to you until you publish it on GitHub
           releaseDraft: true
           prerelease: false

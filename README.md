@@ -34,6 +34,12 @@ based on the `tauri-react-ts` template.
 
 Download the installer (`.exe` or `.msi`) from the [Releases](../../releases) page and run it.
 
+Linux packages (`.AppImage`, `.deb`, `.rpm`) are on the same page. They are built
+automatically but not tested on a real Linux machine yet: Steam is looked for in the usual
+places (`~/.local/share/Steam`, `~/.steam/steam`, Flatpak, Snap), and the folders can be
+chosen by hand in the settings when that fails. Resolution and monitor lists are Windows only;
+on Linux the resolution is entered as numbers.
+
 The installer is not code-signed (a signing certificate is expensive for a free hobby project),
 so Windows SmartScreen may show "Windows protected your PC". Click **More info**, then
 **Run anyway**. The source code is here if you want to check what it does or build it yourself.
@@ -119,7 +125,7 @@ cargo clippy --all-targets
 1. Set the same version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`
    (run a build afterwards so `package-lock.json` and `Cargo.lock` follow).
 2. Commit, then push a tag such as `v0.2.0`. The release workflow builds the installers
-   for Windows and attaches them to a draft release.
+   for Windows and Linux and attaches them to a draft release.
 3. Check the draft on GitHub and publish it.
 
 ## Known notes
