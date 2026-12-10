@@ -32,6 +32,9 @@ pub struct ProfileState {
     /// Crosshair list ids of the cycle; `None` (profiles from before the list) keeps the cycle.
     #[serde(default)]
     pub crosshair_cycle: Option<Vec<String>>,
+    /// File layout; `None` (profiles from before the setting) keeps the written one.
+    #[serde(default)]
+    pub layout: Option<generate::Layout>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -96,6 +99,7 @@ pub fn capture(
             .filter(|(k, _)| video_keys.iter().any(|v| v.eq_ignore_ascii_case(k)))
             .collect(),
         crosshair_cycle: Some(d.crosshair_cycle),
+        layout: Some(d.layout),
     }
 }
 
@@ -150,6 +154,11 @@ pub fn edits_to(desired: &Desired, video: &[(String, String)], target: &ProfileS
     {
         e.crosshair_cycle = Some(cycle.clone());
     }
+    if let Some(layout) = target.layout
+        && layout != desired.layout
+    {
+        e.layout = Some(layout);
+    }
     e
 }
 
@@ -159,6 +168,8 @@ pub fn is_empty(e: &Edits) -> bool {
         && e.analog.is_empty()
         && e.video.is_empty()
         && e.crosshair_cycle.is_none()
+        && e.layout.is_none()
+        && !e.remove_leftover
 }
 
 pub struct Profiles {
@@ -339,6 +350,7 @@ mod tests {
                 analog: vec![("MOUSE_Y".into(), "pitch".into())],
             },
             crosshair_cycle: vec![],
+            layout: Default::default(),
             cfg: CfgState::default(),
         }
     }

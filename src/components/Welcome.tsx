@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, CircleAlert, FolderSearch, Loader2, RefreshCw } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  CircleAlert,
+  FileText,
+  Files,
+  FolderSearch,
+  Loader2,
+  RefreshCw,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shadcn/ui/button";
 import { PathSettings } from "@/components/PathSettings";
@@ -8,21 +17,25 @@ import { useSettings } from "@/settings/SettingsContext";
 import { LANGUAGES, LANGUAGE_NAMES } from "@/lib/settings";
 import { bindResets, convarResets } from "@/lib/reset";
 import { buildValues } from "@/lib/values";
-import { createProfile, listProfiles, NO_EDITS, type Edits } from "@/lib/state";
+import { createProfile, listProfiles, NO_EDITS, type Edits, type Layout } from "@/lib/state";
 
-type Step = "find" | "setup" | "done";
-/** Names of the profiles made (null when one existed already or there was no room). */
-type Outcome = { mine: string | null; defaults: string | null };
+type Step = "find" | "layout" | "setup" | "done";
+/**
+ * Names of the profiles made (null when one existed already or there was no room), and whether
+ * the chosen layout still has to be written.
+ */
+type Outcome = { mine: string | null; defaults: string | null; layoutPending: boolean };
 
 /**
- * First start: find the game (or let the user pick the folders), pick the account, then the
- * profiles are made without a question: the game's settings as "Profile 1" (selected) and the
- * game defaults as "Default". Nothing is written to the game here.
+ * First start: find the game (or let the user pick the folders), pick the account, choose the
+ * file layout, then the profiles are made: the game's settings as "Profile 1" (selected) and the
+ * game defaults as "Default", both with the chosen layout. Nothing is written to the game here.
  */
 export function Welcome() {
   const { t } = useTranslation();
   const { updateSettings } = useSettings();
   const [step, setStep] = useState<Step>("find");
+  const [layout, setLayout] = useState<Layout | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const finish = () => updateSettings({ welcomeDone: true });
   const setupDone = useCallback((o: Outcome) => {
@@ -40,8 +53,16 @@ export function Welcome() {
         <LanguageSwitch />
       </div>
       <Steps step={step} />
-      {step === "find" && <FindStep onNext={() => setStep("setup")} />}
-      {step === "setup" && <SetupStep onDone={setupDone} />}
+      {step === "find" && <FindStep onNext={() => setStep("layout")} />}
+      {step === "layout" && (
+        <LayoutStep
+          onNext={(l) => {
+            setLayout(l);
+            setStep("setup");
+          }}
+        />
+      )}
+      {step === "setup" && layout && <SetupStep layout={layout} onDone={setupDone} />}
       {step === "done" && outcome && <DoneStep outcome={outcome} onStart={finish} />}
       {step !== "done" && (
         <div className="text-right">
@@ -78,7 +99,7 @@ function LanguageSwitch() {
 
 function Steps({ step }: { step: Step }) {
   const { t } = useTranslation();
-  const steps: Step[] = ["find", "setup", "done"];
+  const steps: Step[] = ["find", "layout", "setup", "done"];
   const at = steps.indexOf(step);
   return (
     <ol className="flex flex-wrap gap-2 text-xs">
@@ -229,14 +250,65 @@ function FindStep({ onNext }: { onNext: () => void }) {
   );
 }
 
-/**
- * Step 2, automatic: the game's settings as they are become "Profile 1" (selected), and a
- * "Default" profile holds the game defaults. Nothing is written to the game and nothing is left
- * pending. Profiles that exist already (welcome shown again) are left alone.
- */
-function SetupStep({ onDone }: { onDone: (o: Outcome) => void }) {
+/** Step 2: separate files or one autoexec.cfg. The written layout is preselected. */
+function LayoutStep({ onNext }: { onNext: (layout: Layout) => void }) {
   const { t } = useTranslation();
-  const { loaded, values, accountId, discardEdits } = useGameData();
+  const { values } = useGameData();
+  const written = values?.account.desired.layout ?? "modules";
+  const [choice, setChoice] = useState<Layout>(written);
+  const options: { value: Layout; icon: typeof Files }[] = [
+    { value: "modules", icon: Files },
+    { value: "single", icon: FileText },
+  ];
+
+  return (
+    <section className="space-y-4 rounded-lg border p-5">
+      <h3 className="text-lg font-medium">{t("welcome.layout.title")}</h3>
+      <p className="text-sm text-muted-foreground">{t("welcome.layout.intro")}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {options.map(({ value, icon: Icon }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={choice === value}
+            onClick={() => setChoice(value)}
+            className={
+              "space-y-2 rounded-lg border p-4 text-left text-sm transition-colors " +
+              (choice === value
+                ? "border-primary bg-primary/5 ring-2 ring-primary/30"
+                : "hover:bg-muted/50")
+            }
+          >
+            <div className="flex items-center gap-2 font-medium">
+              <Icon className="size-4" />
+              {t(`welcome.layout.${value}.title`)}
+              {choice === value && <Check className="ml-auto size-4 text-primary" />}
+            </div>
+            <p className="text-muted-foreground">{t(`welcome.layout.${value}.text`)}</p>
+            <pre className="rounded bg-muted px-2 py-1.5 font-mono text-xs leading-relaxed">
+              {t(`welcome.layout.${value}.files`)}
+            </pre>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">{t("welcome.layout.later")}</p>
+      <Button size="lg" autoFocus onClick={() => onNext(choice)}>
+        {t("welcome.continue")}
+        <ArrowRight className="size-4" />
+      </Button>
+    </section>
+  );
+}
+
+/**
+ * Step 3, automatic: the game's settings as they are become "Profile 1" (selected), and a
+ * "Default" profile holds the game defaults, both with the chosen layout. Nothing is written to
+ * the game; a layout that differs from the written one is left as a pending change. Profiles
+ * that exist already (welcome shown again) are left alone.
+ */
+function SetupStep({ layout, onDone }: { layout: Layout; onDone: (o: Outcome) => void }) {
+  const { t } = useTranslation();
+  const { loaded, values, accountId, discardEdits, setLayout } = useGameData();
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
 
@@ -251,7 +323,9 @@ function SetupStep({ onDone }: { onDone: (o: Outcome) => void }) {
       const view = await listProfiles(accountId, NO_EDITS);
       let room = view.max - view.profiles.length;
       const exists = (name: string) => view.profiles.some((p) => sameName(p.name, name));
-      const out: Outcome = { mine: null, defaults: null };
+      const written = values.account.desired.layout ?? "modules";
+      const layoutEdit: Pick<Edits, "layout"> = layout === written ? {} : { layout };
+      const out: Outcome = { mine: null, defaults: null, layoutPending: layout !== written };
 
       // Default first: a profile made with pending edits does not become the selected one
       const defaultName = t("welcome.setup.defaultName");
@@ -267,23 +341,26 @@ function SetupStep({ onDone }: { onDone: (o: Outcome) => void }) {
           analog: Object.fromEntries(binds.analog.map(([a, c]) => [a.toLowerCase(), c])),
           binds: Object.fromEntries(binds.keys),
           video: {},
+          ...layoutEdit,
         };
         await createProfile(accountId, edits, defaultName);
         out.defaults = defaultName;
         room--;
       }
-      // The game's settings unchanged: made without edits, so it becomes the selected profile
+      // The game's settings unchanged (plus the layout), selected: the layout stays pending and
+      // the first write saves into this profile
       const mineName = t("welcome.setup.mineName");
       if (!exists(mineName) && room > 0) {
-        await createProfile(accountId, NO_EDITS, mineName);
+        await createProfile(accountId, { ...NO_EDITS, ...layoutEdit }, mineName, true);
         out.mine = mineName;
       }
+      if (out.layoutPending) setLayout(layout);
       onDone(out);
     })().catch((e) => {
       setError(String(e));
       started.current = false;
     });
-  }, [ready, loaded, values, accountId, t, onDone, discardEdits]);
+  }, [ready, loaded, values, accountId, t, onDone, discardEdits, setLayout, layout]);
 
   return (
     <section className="space-y-3 rounded-lg border p-5">
@@ -316,6 +393,7 @@ function DoneStep({ outcome, onStart }: { outcome: Outcome; onStart: () => void 
         </ul>
       )}
       <p className="text-muted-foreground">{t("welcome.done.nothingWritten")}</p>
+      {outcome.layoutPending && <p>{t("welcome.done.layoutPending")}</p>}
       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
         <li>{t("welcome.done.tipTabs")}</li>
         <li>{t("welcome.done.tipWrite")}</li>

@@ -76,6 +76,14 @@ else goes into the subfolder `autoexec_studio\`:
 - `help.cfg` (prints convar defaults, made on request)
 
 Files from older versions at the top of the cfg folder are moved there on the next write.
+
+**One file instead:** the welcome screen asks, and the "Files" switch at the bottom changes it
+later: with "One file" everything (crosshair cycle included) is in `autoexec.cfg` and nothing
+else is written. `autoexec_studio\custom.cfg` still runs last when you have one. Switching is a
+pending change like any other (review, backup, write). The `autoexec_studio` folder is kept
+until you delete it with the button next to the switch: that deletes the whole folder,
+`custom.cfg` included (backed up first).
+
 Video settings are written to `cs2_video.txt` in the account's userdata folder, only while the
 game is closed and always with a backup. Backups, profiles and the crosshair list stay in the
 app data folder (`%APPDATA%\com.keremketenci.autoexecstudio`).

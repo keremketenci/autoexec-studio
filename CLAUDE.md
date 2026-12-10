@@ -26,7 +26,8 @@ files. Full spec and milestones: see README "Status". Personal paths and account
 - Only read and write files. Never touch the game process, its memory or the network.
 - Never write anything under `Steam\userdata` while `cs2.exe` runs.
 - Never regenerate cfg files automatically; show the changes and back up first.
-- `custom.cfg` is the user's: created once, never overwritten.
+- `custom.cfg` is the user's: created once, never overwritten. Only deleted when the user asks
+  for it ("delete the autoexec_studio folder" in one-file mode, backed up first).
 
 ## How CS2 stores settings (verified on build 27045800 / patch 1.42.0.1, 2026-12-07)
 
@@ -134,10 +135,11 @@ files. Full spec and milestones: see README "Status". Personal paths and account
   (`cs2_video.txt` keys, written in place by `vcfg::set_video_values`, only with the game closed).
 - `src/components/Welcome.tsx`: first-start screen (until `settings.welcomeDone`, localStorage;
   gear panel can show it again): detection or folder pickers (`PathSettings`), account choice,
-  then without a question (user's decision 2026-12-08) two profiles: "Profile 1" = the game's
-  settings as they are (selected, made without edits) and "Default" = game defaults
-  (`lib/reset.ts`, made first so it is not the selected one). Existing names are skipped;
-  nothing is written to the game.
+  the file layout (separate files / one file, 2026-12-10), then without a further question
+  (user's decision 2026-12-08) two profiles: "Profile 1" = the game's settings as they are
+  (selected) and "Default" = game defaults (`lib/reset.ts`, made first), both with the chosen
+  layout. Existing names are skipped; nothing is written to the game (a changed layout stays
+  pending).
 - `src/components/game/`: `GameData` (context: env, schema, values, status, pending edits),
   `SettingsMenu` (tabs, search, Advanced = `DriftPanel` + `BackupsPanel` + `SchemaReport`),
   `TabView` (adds `CrosshairPanel` on the crosshair tab), `ControlRow` (editing, chat wheel,
@@ -152,6 +154,18 @@ files. Full spec and milestones: see README "Status". Personal paths and account
   `src/lib/diff.ts`: line diff for the review. `src/lib/keys.ts`: DOM events -> Source 2 key names.
 
 ## Cfg output format
+
+- File layout (`generate::Layout`, user's request 2026-12-10): `Modules` (below) or `Single`
+  (everything in `autoexec.cfg`, header line `// Layout    : single file`, module bodies without
+  their headers, crosshair cycle as aliases `aes_xhair_<n>_<part>` of at most 200 characters,
+  `exec autoexec_studio/custom` only when custom.cfg exists; custom.cfg is not created for it).
+  Written state like the cycle: `Edits.layout`, `Desired.layout`, `ProfileState.layout`
+  (`None` = keep). With one file, `Edits.remove_leftover` deletes the whole subfolder
+  (`generate::folder_files`, `CfgState.leftover`: modules, cycle, custom.cfg, help.cfg; user's
+  request 2026-12-10) and `autoexec.cfg` stops running custom.cfg; nothing deletes it
+  otherwise. UI: `LayoutSwitch` in the status bar; the welcome screen asks (step "layout") and
+  makes both profiles with the choice, "Profile 1" selected with the layout left pending
+  (`create_profile(.., activate)`).
 
 - Layout (user's choice, 2026-12-08): `cfg/autoexec.cfg` only at the top, everything else in
   `cfg/autoexec_studio/` (`generate::DIR`): modules, `custom.cfg`, `help.cfg`. `autoexec.cfg`
@@ -273,6 +287,9 @@ files. Full spec and milestones: see README "Status". Personal paths and account
   warning. Do not suggest buying a certificate again.
 
 ## Open items (test together)
+
+- One-file layout in game: written `autoexec.cfg` runs, and the inline crosshair cycle aliases
+  (nested aliases, about 200 characters each) step through with the cycle key.
 
 - In the release build: crosshair cycle written and pressed in game; welcome screen makes
   "Profile 1" (selected) and "Default".

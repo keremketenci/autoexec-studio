@@ -12,8 +12,8 @@ use serde::Serialize;
 use crate::backup::{BackupInfo, Backups};
 use crate::cfgfile;
 use crate::generate::{
-    self, AUTOEXEC, AUTOEXEC_DISABLED, CUSTOM, CYCLE, Edits, LEGACY_CUSTOM, MODULES, RenderInput,
-    without_date,
+    self, AUTOEXEC, AUTOEXEC_DISABLED, CUSTOM, CYCLE, Edits, LEGACY_CUSTOM, Layout, MODULES,
+    RenderInput, without_date,
 };
 use crate::schema::Schema;
 use crate::state::{AccountSettings, CurrentConvar, VIDEO};
@@ -88,6 +88,27 @@ pub fn plan(ctx: &Context) -> Plan {
     let desired = generate::apply_edits(&ctx.settings.desired, ctx.edits);
     let video = generate::apply_video(&ctx.settings.video, ctx.edits);
     let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    let single = desired.layout == Layout::Single;
+
+    let read = |name: &str| fs::read_to_string(cfg_dir.join(name)).ok();
+    let disabled = read(AUTOEXEC_DISABLED);
+    let current_autoexec = read(AUTOEXEC).or_else(|| disabled.clone());
+    let legacy_custom = read(LEGACY_CUSTOM);
+    let custom_exists = cfg_dir.join(CUSTOM).is_file() || legacy_custom.is_some();
+    let hand_made_autoexec = current_autoexec.as_deref().filter(|t| !is_generated(t));
+    // One file: custom.cfg is only made when there is something to carry over into it
+    let has_commands = |t: &str| {
+        t.lines()
+            .map(str::trim)
+            .any(|l| !l.is_empty() && !l.starts_with("//"))
+    };
+    // One file and the user deletes the subfolder: no custom.cfg any more
+    let remove_folder = single && ctx.edits.remove_leftover;
+    let create_custom = !remove_folder
+        && !cfg_dir.join(CUSTOM).is_file()
+        && (!single || legacy_custom.is_some() || hand_made_autoexec.is_some_and(has_commands));
+    let exec_custom = !remove_folder && (cfg_dir.join(CUSTOM).is_file() || create_custom);
+
     let rendered = generate::render(&RenderInput {
         schema: ctx.schema,
         account: ctx.account,
@@ -96,16 +117,10 @@ pub fn plan(ctx: &Context) -> Plan {
         game: &ctx.settings.bindings,
         video: &video,
         crosshairs: ctx.crosshairs,
+        exec_custom,
         now: &now,
     });
     errors.extend(rendered.errors);
-
-    let read = |name: &str| fs::read_to_string(cfg_dir.join(name)).ok();
-    let disabled = read(AUTOEXEC_DISABLED);
-    let current_autoexec = read(AUTOEXEC).or_else(|| disabled.clone());
-    let legacy_custom = read(LEGACY_CUSTOM);
-    let custom_exists = cfg_dir.join(CUSTOM).is_file() || legacy_custom.is_some();
-    let hand_made_autoexec = current_autoexec.as_deref().filter(|t| !is_generated(t));
 
     let mut files = Vec::new();
     for (name, new) in rendered.files {
@@ -147,8 +162,42 @@ pub fn plan(ctx: &Context) -> Plan {
             note,
         });
     }
+    // One file: the subfolder stays unless the user asked to delete it
+    if remove_folder {
+        for name in generate::folder_files(cfg_dir) {
+            let text = fs::read(cfg_dir.join(&name))
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+                .unwrap_or_default();
+            let note = if name == CUSTOM {
+                if has_commands(&text) {
+                    warnings.push(
+                        "custom.cfg is deleted: its own commands no longer run (they stay in the backup)."
+                            .into(),
+                    );
+                }
+                "Your own file: deleted at your request (kept in the backup)."
+            } else if name == crate::defaults::HELP_CFG {
+                "Made again when needed (Advanced > Default values)."
+            } else {
+                "Not used with one autoexec.cfg."
+            };
+            files.push(PlannedFile {
+                path: cfg_dir.join(&name),
+                name,
+                action: FileAction::Remove,
+                old: Some(text),
+                new: None,
+                note: Some(note.into()),
+            });
+        }
+    }
     // Cycle files no longer needed (shorter cycle or none)
-    if let Ok(entries) = fs::read_dir(cfg_dir.join(generate::DIR)) {
+    let entries = if single {
+        None
+    } else {
+        fs::read_dir(cfg_dir.join(generate::DIR)).ok()
+    };
+    if let Some(entries) = entries {
         let mut stale: Vec<String> = entries
             .flatten()
             .map(|e| e.file_name().to_string_lossy().into_owned())
@@ -196,7 +245,7 @@ pub fn plan(ctx: &Context) -> Plan {
             note: Some("Replaced by autoexec.cfg.".into()),
         });
     }
-    if !cfg_dir.join(CUSTOM).is_file() {
+    if create_custom {
         let (new, note) = match &legacy_custom {
             Some(text) => (
                 text.clone(),
@@ -231,9 +280,14 @@ pub fn plan(ctx: &Context) -> Plan {
         let name = module.file_name();
         let Some(text) = read(&name) else { continue };
         if is_generated(&text) {
+            let to = if single {
+                AUTOEXEC.to_owned()
+            } else {
+                module.path()
+            };
             files.push(PlannedFile {
                 path: cfg_dir.join(&name),
-                note: Some(format!("Moved to {}.", module.path())),
+                note: Some(format!("Moved to {to}.")),
                 name,
                 action: FileAction::Remove,
                 old: Some(text),
@@ -417,6 +471,10 @@ pub fn apply(
             }
             _ => {}
         }
+    }
+    // Only removed when empty (custom.cfg or the help file keep it)
+    if !removed.is_empty() {
+        let _ = fs::remove_dir(ctx.env.cfg_dir.join(generate::DIR));
     }
     Ok(ApplyResult {
         backup: Some(backup),
@@ -766,6 +824,181 @@ mod tests {
     }
 
     #[test]
+    fn switches_between_one_file_and_modules() {
+        use crate::crosshairs::Crosshair;
+        let mut f = fixture("layout");
+        let cfg = f.env.cfg_dir.clone();
+        let backups = Backups::new(&f.root.join("data"));
+        let list = vec![
+            Crosshair {
+                id: "a".into(),
+                name: "Small".into(),
+                values: vec![
+                    ("cl_crosshair_gap".into(), "-2".into()),
+                    ("cl_crosshairstyle".into(), "4".into()),
+                ],
+            },
+            Crosshair {
+                id: "b".into(),
+                name: "Dot".into(),
+                values: vec![("cl_crosshairdot".into(), "1".into())],
+            },
+        ];
+        let saved = vec![("sensitivity".to_owned(), "1.5".to_owned(), "user")];
+        let reread = |f: &mut Fixture| {
+            let state = generate::read_cfg_state(&cfg, &f.settings.stock_bindings);
+            f.settings.desired = generate::desired(&saved, &f.settings.bindings, state.clone());
+            state
+        };
+        let run = |f: &Fixture, edits: Edits| {
+            let ctx = Context {
+                env: &f.env,
+                account: &f.account,
+                schema: &f.schema,
+                settings: &f.settings,
+                edits: &edits,
+                crosshairs: &list,
+                game_running: Some(false),
+            };
+            let p = plan(&ctx);
+            assert!(p.errors.is_empty(), "{:?}", p.errors);
+            apply(&ctx, &backups, &p.fingerprint, &[]).unwrap();
+            p
+        };
+
+        // Modules with a cycle first
+        run(
+            &f,
+            Edits {
+                crosshair_cycle: Some(vec!["a".into(), "b".into()]),
+                ..Default::default()
+            },
+        );
+        assert!(cfg.join("autoexec_studio/binds.cfg").is_file());
+        reread(&mut f);
+
+        // One file: everything in autoexec.cfg, the separate files are left alone
+        let p = run(
+            &f,
+            Edits {
+                layout: Some(Layout::Single),
+                ..Default::default()
+            },
+        );
+        assert!(!p.files.iter().any(|x| x.action == FileAction::Remove));
+        let text = fs::read_to_string(cfg.join(AUTOEXEC)).unwrap();
+        assert!(text.contains("// Layout    : single file"));
+        assert!(text.contains("sensitivity                                      1.5"));
+        assert!(text.contains("bind \"SPACE\" \"+jump\""));
+        assert!(text.contains("alias aes_xhair_1_1 \"cl_crosshair_gap -2; cl_crosshairstyle 4\""));
+        assert!(text.contains(
+            "alias aes_xhair_2 \"aes_xhair_2_1; echo [autoexec] crosshair 2/2: Dot; alias nextcross aes_xhair_1\""
+        ));
+        assert!(text.contains("exec autoexec_studio/custom"));
+        assert!(!text.contains("exec autoexec_studio/binds"));
+        assert!(!text.contains(
+            "loaded\"
+// ===="
+        ));
+        let state = reread(&mut f);
+        assert_eq!(state.layout, Layout::Single);
+        assert_eq!(state.files, vec![AUTOEXEC.to_owned()]);
+        assert_eq!(state.crosshair_cycle, vec!["a", "b"]);
+        assert!(
+            state
+                .convars
+                .iter()
+                .any(|(n, v)| n == "sensitivity" && v == "1.5")
+        );
+        assert!(
+            state
+                .leftover
+                .contains(&"autoexec_studio/binds.cfg".to_owned())
+        );
+        assert!(state.leftover.contains(&CYCLE.to_owned()));
+        assert!(!generate::cycle_outdated(&cfg, &list));
+        let mut changed = list.clone();
+        changed[1].values[0].1 = "0".into();
+        assert!(generate::cycle_outdated(&cfg, &changed));
+
+        // Written again without changes: nothing to do
+        let p = run(&f, Edits::default());
+        assert!(p.files.iter().all(|x| x.action == FileAction::Unchanged));
+
+        // Deleting the unused files keeps custom.cfg
+        let p = run(
+            &f,
+            Edits {
+                remove_leftover: true,
+                ..Default::default()
+            },
+        );
+        assert!(p.files.iter().any(|x| x.action == FileAction::Remove));
+        // The whole subfolder goes, custom.cfg included, and autoexec.cfg no longer runs it
+        assert!(
+            p.files
+                .iter()
+                .any(|x| x.name == CUSTOM && x.action == FileAction::Remove)
+        );
+        assert!(!cfg.join(generate::DIR).exists());
+        let text = fs::read_to_string(cfg.join(AUTOEXEC)).unwrap();
+        assert!(!text.lines().any(|l| l.starts_with("exec ")));
+        assert!(reread(&mut f).leftover.is_empty());
+        // Written again: custom.cfg is not made again with one file
+        let p = run(&f, Edits::default());
+        assert!(p.files.iter().all(|x| x.action == FileAction::Unchanged));
+
+        // And back to the modules
+        run(
+            &f,
+            Edits {
+                layout: Some(Layout::Modules),
+                ..Default::default()
+            },
+        );
+        let state = reread(&mut f);
+        assert_eq!(state.layout, Layout::Modules);
+        assert!(cfg.join("autoexec_studio/binds.cfg").is_file());
+        assert_eq!(state.crosshair_cycle, vec!["a", "b"]);
+        assert!(
+            fs::read_to_string(cfg.join(AUTOEXEC))
+                .unwrap()
+                .contains("exec autoexec_studio/binds")
+        );
+        fs::remove_dir_all(&f.root).unwrap();
+    }
+
+    #[test]
+    fn one_file_without_custom_cfg() {
+        let f = fixture("single");
+        let cfg = &f.env.cfg_dir;
+        let backups = Backups::new(&f.root.join("data"));
+        let edits = Edits {
+            layout: Some(Layout::Single),
+            ..Default::default()
+        };
+        let ctx = Context {
+            env: &f.env,
+            account: &f.account,
+            schema: &f.schema,
+            settings: &f.settings,
+            edits: &edits,
+            crosshairs: &[],
+            game_running: Some(false),
+        };
+        let p = plan(&ctx);
+        assert_eq!(
+            p.files.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(),
+            vec![AUTOEXEC]
+        );
+        apply(&ctx, &backups, &p.fingerprint, &[]).unwrap();
+        let text = fs::read_to_string(cfg.join(AUTOEXEC)).unwrap();
+        assert!(!text.lines().any(|l| l.starts_with("exec ")));
+        assert!(!cfg.join(generate::DIR).exists());
+        fs::remove_dir_all(&f.root).unwrap();
+    }
+
+    #[test]
     fn writes_and_removes_the_crosshair_cycle() {
         use crate::crosshairs::Crosshair;
         let mut f = fixture("cycle");
@@ -911,14 +1144,24 @@ mod local_install {
         let account = env.accounts.first().expect("an account");
         let settings = crate::state::read_account(&env, account);
         let schema = crate::store::bundled();
-        let edits = Edits::default();
+        // AES_PREVIEW_LAYOUT=single previews the one-file layout
+        let edits = Edits {
+            layout: std::env::var("AES_PREVIEW_LAYOUT")
+                .is_ok_and(|v| v == "single")
+                .then_some(Layout::Single),
+            ..Default::default()
+        };
+        let app_data = std::env::var("APPDATA")
+            .map(|d| PathBuf::from(d).join("com.keremketenci.autoexecstudio"))
+            .unwrap_or_default();
+        let crosshairs = crate::crosshairs::Crosshairs::new(&app_data).list();
         let p = plan(&Context {
             env: &env,
             account,
             schema: &schema,
             settings: &settings,
             edits: &edits,
-            crosshairs: &[],
+            crosshairs: &crosshairs,
             game_running: crate::platform::is_game_running(),
         });
         let out = Path::new(env!("CARGO_MANIFEST_DIR"))

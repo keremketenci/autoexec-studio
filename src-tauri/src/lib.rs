@@ -337,6 +337,8 @@ fn count(e: &generate::Edits) -> usize {
         + e.analog.len()
         + e.video.len()
         + usize::from(e.crosshair_cycle.is_some())
+        + usize::from(e.layout.is_some())
+        + usize::from(e.remove_leftover)
 }
 
 #[tauri::command]
@@ -373,13 +375,15 @@ async fn create_profile(
     account_id: Option<u32>,
     edits: generate::Edits,
     name: String,
+    activate: Option<bool>,
 ) -> Result<profile::ProfileSummary, String> {
     let settings = account_state(account_id)?;
     let loaded = state.schema(false);
     let snapshot = profile::capture(&loaded.schema, &settings.desired, &settings.video, &edits);
     let p = state.profiles.create(&name, snapshot)?;
-    // Only active when it matches the written files
-    if profile::is_empty(&edits) {
+    // Only active when it matches the written files, or when the caller leaves the edits
+    // pending (welcome: the chosen layout), so the next write saves into it
+    if profile::is_empty(&edits) || activate == Some(true) {
         state.profiles.set_active(&p.id)?;
     }
     state

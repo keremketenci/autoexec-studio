@@ -16,6 +16,7 @@ import {
   NO_EDITS,
   type AccountSettings,
   type Edits,
+  type Layout,
   type Status,
 } from "@/lib/state";
 import { buildValues, sameValue, type Values } from "@/lib/values";
@@ -45,6 +46,10 @@ interface GameData {
    * (the list changed, so the cycle files need writing again).
    */
   setCrosshairCycle: (ids: string[] | null, force?: boolean) => void;
+  /** Sets the pending file layout; `null` or the written one drops the edit. */
+  setLayout: (layout: Layout | null) => void;
+  /** One file: also delete the separate files at the next write. */
+  setRemoveLeftover: (on: boolean) => void;
   discardEdits: () => void;
   /** Replaces all pending edits (profile switch); `profile` becomes active once written. */
   replaceEdits: (edits: Edits, profile: string | null) => void;
@@ -196,6 +201,27 @@ export function GameDataProvider({ children }: { children: ReactNode }) {
     [account],
   );
 
+  const setLayout = useCallback(
+    (layout: Layout | null) => {
+      setEdits((prev) => {
+        const { layout: _, removeLeftover: __, ...rest } = prev;
+        const written = account?.desired.layout ?? "modules";
+        const next: Edits = layout === null || layout === written ? rest : { ...rest, layout };
+        // Deleting the separate files only makes sense with one file
+        if (prev.removeLeftover && (layout ?? written) === "single") next.removeLeftover = true;
+        return next;
+      });
+    },
+    [account],
+  );
+
+  const setRemoveLeftover = useCallback((on: boolean) => {
+    setEdits((prev) => {
+      const { removeLeftover: _, ...rest } = prev;
+      return on ? { ...rest, removeLeftover: true } : rest;
+    });
+  }, []);
+
   const discardEdits = useCallback(() => {
     setEdits(NO_EDITS);
     setPendingProfile(null);
@@ -247,6 +273,8 @@ export function GameDataProvider({ children }: { children: ReactNode }) {
         setBind,
         setVideo,
         setCrosshairCycle,
+        setLayout,
+        setRemoveLeftover,
         discardEdits,
         replaceEdits,
         pendingProfile,

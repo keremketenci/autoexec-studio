@@ -474,6 +474,7 @@ mod tests {
             custom_convars: vec![],
             custom_aliases: vec![],
             crosshair_cycle: vec![],
+            ..Default::default()
         };
         let desired = Desired {
             convars: vec![DesiredConvar {
@@ -484,6 +485,7 @@ mod tests {
             }],
             bindings: Default::default(),
             crosshair_cycle: vec![],
+            layout: Default::default(),
             cfg,
         };
         let removed = vec![

@@ -99,7 +99,18 @@
     "schemaFallback": "eski menü verisi",
     "reload": "Yenile",
     "autoexecHint": "Açık: autoexec.cfg her oyun açılışında cfg dosyalarınızı çalıştırır. Kapalı: adı autoexec.cfg.disabled olur, oyunda değiştirdiğiniz ayarlar kalır.",
-    "missingFiles": "autoexec.cfg, cfg klasöründe olmayan dosyaları çalıştırıyor: {{files}}. Yeniden oluşturmak için cfg dosyalarını tekrar yazın (custom.cfg boş başlar)."
+    "missingFiles": "autoexec.cfg, cfg klasöründe olmayan dosyaları çalıştırıyor: {{files}}. Düzeltmek için cfg dosyalarını tekrar yazın.",
+    "layout": {
+      "label": "Dosyalar",
+      "modules": "Ayrı dosyalar",
+      "single": "Tek dosya",
+      "hint": "Ayrı dosyalar: autoexec.cfg, cfg/autoexec_studio içindeki her konu için bir dosyayı çalıştırır. Tek dosya: her şey autoexec.cfg içindedir. Tıklamak bunu bekleyen bir değişiklik yapar; dosyalar yazdığınızda değişir.",
+      "leftover_one": "autoexec_studio klasörünü sil ({{count}} dosya)",
+      "leftover_other": "autoexec_studio klasörünü sil ({{count}} dosya)",
+      "leftoverOn_one": "autoexec_studio klasörü silinecek ({{count}} dosya)",
+      "leftoverOn_other": "autoexec_studio klasörü silinecek ({{count}} dosya)",
+      "leftoverHint": "Tek dosya düzeninde cfg/autoexec_studio içindeki hiçbir şey gerekmez. Bir sonraki yazmada klasörün tamamını silmek için tıklayın (önce yedeklenir, Gelişmiş > Yedekler ile geri gelir); tutmak için tekrar tıklayın. custom.cfg de silinir, içindeki kendi komutlarınız artık çalışmaz:"
+    }
   },
   "edit": {
     "revert": "Bu değişikliği geri al",
@@ -374,6 +385,7 @@
     "start": "Başla",
     "steps": {
       "find": "Oyunu bul",
+      "layout": "Dosyalar",
       "setup": "Profiller",
       "done": "Hazır"
     },
@@ -389,6 +401,21 @@
       "retry": "Tekrar ara",
       "wrong": "Klasör yanlış mı? Elle seç"
     },
+    "layout": {
+      "title": "Cfg dosyaları nasıl olsun?",
+      "intro": "İkisi de oyunda aynı çalışır. Okumayı sevdiğinizi seçin; istediğiniz zaman değiştirebilirsiniz.",
+      "modules": {
+        "title": "Ayrı dosyalar",
+        "text": "autoexec.cfg her konu için bir dosya çalıştırır (tuşlar, crosshair, ses, ...). Tek bir parçayı bulmak ve paylaşmak kolaydır.",
+        "files": "cfg/autoexec.cfg\ncfg/autoexec_studio/binds.cfg\ncfg/autoexec_studio/crosshair.cfg\n..."
+      },
+      "single": {
+        "title": "Tek dosya",
+        "text": "Her şey tek bir autoexec.cfg içinde. Diğer düzenden kalan dosyalar tek tıkla silinebilir (alttaki anahtar).",
+        "files": "cfg/autoexec.cfg"
+      },
+      "later": "Sonra pencerenin altından değiştirebilirsiniz (Dosyalar)."
+    },
     "done": {
       "title": "Ayarların uygulamada",
       "imported": "Oyunda yaptığın her ayar, oyunun kaydettiği haliyle sekmelerde görünüyor. İki profil oluşturuldu:",
@@ -397,7 +424,8 @@
       "nothingWritten": "Oyuna henüz hiçbir şey yazılmadı.",
       "tipTabs": "Sekmeler oyunun ayarlar menüsüyle aynı düzende.",
       "tipWrite": "Değişiklikler alttaki \"İncele ve yaz\"a basana kadar bekler.",
-      "tipBackup": "Her yazmada önce değişiklikler gösterilir ve yedek alınır (Gelişmiş > Yedekler)."
+      "tipBackup": "Her yazmada önce değişiklikler gösterilir ve yedek alınır (Gelişmiş > Yedekler).",
+      "layoutPending": "Seçilen dosya düzeni bekleyen bir değişiklik: \"İncele ve yaz\"a bastığınızda uygulanır."
     },
     "again": "Karşılama ekranını tekrar göster",
     "setup": {

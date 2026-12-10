@@ -28,7 +28,14 @@ export interface CfgState {
   customAliases: string[];
   /** Crosshair list ids of the written cycle. */
   crosshairCycle: string[];
+  /** Layout of the written files. */
+  layout: Layout;
+  /** Generated files of the separate-files layout (unused with one file). */
+  leftover: string[];
 }
+
+/** Separate module files run by autoexec.cfg, or everything in autoexec.cfg. */
+export type Layout = "modules" | "single";
 
 export interface DesiredConvar {
   name: string;
@@ -43,6 +50,7 @@ export interface Desired {
   bindings: Bindings;
   /** Crosshair list ids the cycle key steps through, in order. */
   crosshairCycle: string[];
+  layout: Layout;
   cfg: CfgState;
 }
 
@@ -86,6 +94,10 @@ export interface Edits {
   video: Record<string, string>;
   /** New crosshair cycle (list ids in order); absent keeps the written one. */
   crosshairCycle?: string[] | null;
+  /** New file layout; absent keeps the written one. */
+  layout?: Layout | null;
+  /** One file: also delete the files of the separate-files layout. */
+  removeLeftover?: boolean;
 }
 
 export const NO_EDITS: Edits = { convars: {}, analog: {}, binds: {}, video: {} };
@@ -96,8 +108,15 @@ export function editCount(edits: Edits): number {
     Object.keys(edits.analog).length +
     Object.keys(edits.binds).length +
     Object.keys(edits.video).length +
-    (edits.crosshairCycle ? 1 : 0)
+    (edits.crosshairCycle ? 1 : 0) +
+    (edits.layout ? 1 : 0) +
+    (edits.removeLeftover ? 1 : 0)
   );
+}
+
+/** File layout with the pending edits applied. */
+export function fileLayout(account: AccountSettings, edits: Edits): Layout {
+  return edits.layout ?? account.desired.layout ?? "modules";
 }
 
 /** Crosshair cycle with the pending edits applied. */
@@ -319,8 +338,10 @@ export function createProfile(
   accountId: number | null,
   edits: Edits,
   name: string,
+  /** Select it even though `edits` stay pending (the next write saves into it). */
+  activate?: boolean,
 ): Promise<ProfileSummary> {
-  return invoke<ProfileSummary>("create_profile", { accountId, edits, name });
+  return invoke<ProfileSummary>("create_profile", { accountId, edits, name, activate });
 }
 
 export function saveProfile(

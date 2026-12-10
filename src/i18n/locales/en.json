@@ -99,7 +99,18 @@
     "schemaFallback": "older menu data",
     "reload": "Reload",
     "autoexecHint": "On: autoexec.cfg runs your cfg files at every game start. Off: renamed to autoexec.cfg.disabled, so settings you change in game stay.",
-    "missingFiles": "autoexec.cfg runs files that are missing from the cfg folder: {{files}}. Write the cfg files again to recreate them (custom.cfg starts empty)."
+    "missingFiles": "autoexec.cfg runs files that are missing from the cfg folder: {{files}}. Write the cfg files again to fix it.",
+    "layout": {
+      "label": "Files",
+      "modules": "Separate files",
+      "single": "One file",
+      "hint": "Separate files: autoexec.cfg runs one file per topic in cfg/autoexec_studio. One file: everything is in autoexec.cfg. A click makes it a pending change; the files change when you write them.",
+      "leftover_one": "Delete the autoexec_studio folder ({{count}} file)",
+      "leftover_other": "Delete the autoexec_studio folder ({{count}} files)",
+      "leftoverOn_one": "autoexec_studio folder will be deleted ({{count}} file)",
+      "leftoverOn_other": "autoexec_studio folder will be deleted ({{count}} files)",
+      "leftoverHint": "With one file nothing in cfg/autoexec_studio is needed. Click to delete the whole folder with the next write (backed up first, Advanced > Backups brings it back); click again to keep it. custom.cfg is deleted too, so its own commands stop running:"
+    }
   },
   "edit": {
     "revert": "Undo this change",
@@ -374,6 +385,7 @@
     "start": "Start",
     "steps": {
       "find": "Find the game",
+      "layout": "Files",
       "setup": "Profiles",
       "done": "Ready"
     },
@@ -389,6 +401,21 @@
       "retry": "Search again",
       "wrong": "Not the right folder? Choose it by hand"
     },
+    "layout": {
+      "title": "How should the cfg files look?",
+      "intro": "Both work the same in the game. Pick what you like to read; you can switch at any time.",
+      "modules": {
+        "title": "Separate files",
+        "text": "autoexec.cfg runs one file per topic (binds, crosshair, audio, ...). Easy to find and share a single part.",
+        "files": "cfg/autoexec.cfg\ncfg/autoexec_studio/binds.cfg\ncfg/autoexec_studio/crosshair.cfg\n..."
+      },
+      "single": {
+        "title": "One file",
+        "text": "Everything in a single autoexec.cfg. Files left from the other layout can be deleted with one click (the switch at the bottom).",
+        "files": "cfg/autoexec.cfg"
+      },
+      "later": "Change it later at the bottom of the window (Files)."
+    },
     "done": {
       "title": "Your settings are in the app",
       "imported": "Everything you set in the game is shown in the tabs, exactly as the game saved it. Two profiles were made:",
@@ -397,7 +424,8 @@
       "nothingWritten": "Nothing has been written to the game yet.",
       "tipTabs": "The tabs are laid out like the game's settings menu.",
       "tipWrite": "Changes stay pending until you press \"Review and write\" at the bottom.",
-      "tipBackup": "Every write shows the changes first and makes a backup (Advanced > Backups)."
+      "tipBackup": "Every write shows the changes first and makes a backup (Advanced > Backups).",
+      "layoutPending": "The chosen file layout is a pending change: it is applied when you press \"Review and write\"."
     },
     "again": "Show the welcome screen again",
     "setup": {

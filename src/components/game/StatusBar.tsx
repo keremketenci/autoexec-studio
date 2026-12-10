@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/shadcn/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shadcn/ui/tooltip";
 import { useGameData } from "@/components/game/GameData";
+import { LayoutSwitch } from "@/components/game/LayoutSwitch";
 import { ReviewSheet } from "@/components/game/ReviewSheet";
 import { editCount, setAutoexec } from "@/lib/state";
 import { useSettings } from "@/settings/SettingsContext";
@@ -98,6 +99,7 @@ export function StatusBar() {
           )}
         </span>
       )}
+      <LayoutSwitch />
       {version && (
         <span className="text-muted-foreground">
           CS2 {version.patchVersion ?? "?"} · build {version.buildId ?? "?"}

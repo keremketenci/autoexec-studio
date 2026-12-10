@@ -37,6 +37,50 @@ pub const CYCLE: &str = "autoexec_studio/xhair_cycle.cfg";
 /// Alias the cycle key is bound to (the name of the old hand-made cycles, so binds keep working).
 pub const CYCLE_ALIAS: &str = "nextcross";
 const CYCLE_HEADER: &str = "// Cycle     : ";
+/// Header line of a one-file `autoexec.cfg`.
+const LAYOUT_HEADER: &str = "// Layout    : ";
+const LAYOUT_SINGLE: &str = "single file";
+/// Lines of `header()`: dropped from the modules when they go into one file.
+const HEADER_LINES: usize = 6;
+
+/// How the generated settings are laid out in the cfg folder.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Layout {
+    /// `autoexec.cfg` execs one file per module in `autoexec_studio/`.
+    #[default]
+    Modules,
+    /// Everything in `autoexec.cfg` (only `custom.cfg` stays separate, when there is one).
+    Single,
+}
+
+/// Layout of a generated `autoexec.cfg` (hand-made or missing ones count as modules).
+pub fn read_layout(autoexec: &str) -> Layout {
+    let single = cfgfile::parse(autoexec).generated_by.is_some()
+        && autoexec
+            .lines()
+            .any(|l| l.strip_prefix(LAYOUT_HEADER) == Some(LAYOUT_SINGLE));
+    if single {
+        Layout::Single
+    } else {
+        Layout::Modules
+    }
+}
+
+/// Every file in the subfolder (modules, crosshair cycle, `custom.cfg`, help file). With one
+/// `autoexec.cfg` the user can delete the whole folder.
+pub fn folder_files(cfg_dir: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(cfg_dir.join(DIR)) else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| format!("{DIR}/{}", e.file_name().to_string_lossy()))
+        .collect();
+    out.sort();
+    out
+}
 
 /// File with the values of the `n`th crosshair of the cycle (1-based).
 pub fn cycle_step_path(n: usize) -> String {
@@ -148,6 +192,10 @@ pub struct CfgState {
     pub custom_aliases: Vec<String>,
     /// Crosshair list ids of the written cycle (header of `xhair_cycle.cfg`).
     pub crosshair_cycle: Vec<String>,
+    /// Layout of the written files.
+    pub layout: Layout,
+    /// Files in the subfolder; one file: deleted on request (`Edits::remove_leftover`).
+    pub leftover: Vec<String>,
 }
 
 fn is_analog_key(key: &str, known: &Bindings) -> bool {
@@ -157,11 +205,35 @@ fn is_analog_key(key: &str, known: &Bindings) -> bool {
         .any(|(k, _)| k.eq_ignore_ascii_case(key))
 }
 
+/// Adds the top-level commands of a generated file.
+fn add_commands(state: &mut CfgState, name: String, text: &str, stock: &Bindings) {
+    let cmds = cfgfile::parse(text);
+    if cmds.generated_by.is_none() {
+        return;
+    }
+    state.files.push(name);
+    state.convars.extend(cmds.convars);
+    for (key, command) in cmds.binds {
+        if is_analog_key(&key, stock) {
+            state.bindings.analog.push((key, command));
+        } else {
+            state.bindings.keys.push((key, command));
+        }
+    }
+    for key in cmds.unbinds {
+        state.bindings.keys.push((key, UNBOUND.to_owned()));
+    }
+}
+
 pub fn read_cfg_state(cfg_dir: &Path, stock: &Bindings) -> CfgState {
     let mut state = CfgState {
         active: cfg_dir.join(AUTOEXEC).is_file(),
         ..Default::default()
     };
+    let autoexec = fs::read_to_string(cfg_dir.join(AUTOEXEC))
+        .or_else(|_| fs::read_to_string(cfg_dir.join(AUTOEXEC_DISABLED)))
+        .ok();
+    state.layout = autoexec.as_deref().map(read_layout).unwrap_or_default();
     let custom = fs::read_to_string(cfg_dir.join(CUSTOM))
         .or_else(|_| fs::read_to_string(cfg_dir.join(LEGACY_CUSTOM)));
     if let Ok(text) = custom {
@@ -170,10 +242,21 @@ pub fn read_cfg_state(cfg_dir: &Path, stock: &Bindings) -> CfgState {
         state.custom_aliases = parsed.aliases;
     }
     // Read even with autoexec off: nothing in the game keeps the selection
-    if let Ok(text) = fs::read_to_string(cfg_dir.join(CYCLE)) {
+    let cycle = match state.layout {
+        Layout::Single => autoexec.clone(),
+        Layout::Modules => fs::read_to_string(cfg_dir.join(CYCLE)).ok(),
+    };
+    if let Some(text) = cycle {
         state.crosshair_cycle = read_cycle_ids(&text);
     }
+    state.leftover = folder_files(cfg_dir);
     if !state.active {
+        return state;
+    }
+    if state.layout == Layout::Single {
+        if let Some(text) = &autoexec {
+            add_commands(&mut state, AUTOEXEC.to_owned(), text, stock);
+        }
         return state;
     }
     for module in MODULES {
@@ -181,24 +264,8 @@ pub fn read_cfg_state(cfg_dir: &Path, stock: &Bindings) -> CfgState {
         let found = [module.path(), module.file_name()]
             .into_iter()
             .find_map(|name| Some((fs::read_to_string(cfg_dir.join(&name)).ok()?, name)));
-        let Some((text, name)) = found else {
-            continue;
-        };
-        let cmds = cfgfile::parse(&text);
-        if cmds.generated_by.is_none() {
-            continue;
-        }
-        state.files.push(name);
-        state.convars.extend(cmds.convars);
-        for (key, command) in cmds.binds {
-            if is_analog_key(&key, stock) {
-                state.bindings.analog.push((key, command));
-            } else {
-                state.bindings.keys.push((key, command));
-            }
-        }
-        for key in cmds.unbinds {
-            state.bindings.keys.push((key, UNBOUND.to_owned()));
+        if let Some((text, name)) = found {
+            add_commands(&mut state, name, &text, stock);
         }
     }
     state
@@ -235,6 +302,7 @@ pub struct Desired {
     pub bindings: Bindings,
     /// Crosshair list ids the cycle key steps through, in order.
     pub crosshair_cycle: Vec<String>,
+    pub layout: Layout,
     pub cfg: CfgState,
 }
 
@@ -284,6 +352,7 @@ pub fn desired(
         convars: map.into_values().collect(),
         bindings: vcfg::merge_bindings(saved_bindings, &cfg.bindings),
         crosshair_cycle: cfg.crosshair_cycle.clone(),
+        layout: cfg.layout,
         cfg,
     }
 }
@@ -310,6 +379,12 @@ pub struct Edits {
     /// New crosshair cycle (list ids in order); `None` keeps the written one.
     #[serde(default)]
     pub crosshair_cycle: Option<Vec<String>>,
+    /// New file layout; `None` keeps the written one.
+    #[serde(default)]
+    pub layout: Option<Layout>,
+    /// One-file layout: delete the whole subfolder (`custom.cfg` included, backed up).
+    #[serde(default)]
+    pub remove_leftover: bool,
 }
 
 /// Where a control sits in the menu, for headings and comments.
@@ -656,6 +731,9 @@ pub fn apply_edits(desired: &Desired, edits: &Edits) -> Desired {
     if let Some(cycle) = &edits.crosshair_cycle {
         out.crosshair_cycle = cycle.clone();
     }
+    if let Some(layout) = edits.layout {
+        out.layout = layout;
+    }
     out
 }
 
@@ -673,6 +751,8 @@ pub struct RenderInput<'a> {
     pub video: &'a [(String, String)],
     /// The crosshair list; `desired.crosshair_cycle` picks from it.
     pub crosshairs: &'a [Crosshair],
+    /// `autoexec.cfg` runs `custom.cfg` (always with modules; with one file only if it exists).
+    pub exec_custom: bool,
     /// `YYYY-MM-DD HH:MM:SS`
     pub now: &'a str,
 }
@@ -1037,9 +1117,119 @@ fn render_autoexec(input: &RenderInput) -> Vec<String> {
     if !cycle_items(input).is_empty() {
         lines.push(format!("exec {}", CYCLE.trim_end_matches(".cfg")));
     }
-    lines.push(format!("exec {DIR}/custom"));
+    if input.exec_custom {
+        lines.push(format!("exec {DIR}/custom"));
+    }
     lines.push(String::new());
     lines.push("echo \"[autoexec] all settings loaded\"".into());
+    lines
+}
+
+/// One-file layout: the module contents (without their headers and `loaded` echos), the
+/// crosshair cycle as aliases, and `custom.cfg` last when there is one.
+fn render_single(input: &RenderInput, modules: &[(Module, Vec<String>)]) -> Vec<String> {
+    let mut lines = header(input, AUTOEXEC, "Runs at game start and holds all settings");
+    let custom_note = if input.exec_custom {
+        "// Own aliases / scripts belong in autoexec_studio/custom.cfg, which runs last."
+    } else {
+        "// Own aliases / scripts: create autoexec_studio/custom.cfg and write the files again."
+    };
+    lines[HEADER_LINES - 2] = custom_note.into();
+    lines.insert(HEADER_LINES - 2, format!("{LAYOUT_HEADER}{LAYOUT_SINGLE}"));
+    lines.push(
+        "// Turn autoexec off in the app before changing settings in game, then take the".into(),
+    );
+    lines.push("// game's values over in the app and write the files again.".into());
+    lines.push(String::new());
+    let rule = format!("// {}", "=".repeat(90));
+    for (module, body) in modules {
+        lines.push(rule.clone());
+        lines.push(format!("// {} - {}", module.name(), module.description()));
+        lines.push(rule.clone());
+        let body = &body[HEADER_LINES.min(body.len())..];
+        let body = match body.last() {
+            Some(l) if l.starts_with("echo ") => &body[..body.len() - 1],
+            _ => body,
+        };
+        lines.extend(body.iter().cloned());
+        if lines.last().is_some_and(|l| !l.is_empty()) {
+            lines.push(String::new());
+        }
+    }
+    let cycle = render_cycle_inline(&cycle_items(input));
+    if !cycle.is_empty() {
+        lines.push(rule.clone());
+        lines.push("// crosshair cycle - Crosshairs of the app's list for the cycle key".into());
+        lines.push(rule);
+        lines.extend(cycle);
+        lines.push(String::new());
+    }
+    if input.exec_custom {
+        lines.push(format!("exec {DIR}/custom"));
+        lines.push(String::new());
+    }
+    lines.push("echo \"[autoexec] all settings loaded\"".into());
+    lines
+}
+
+/// Longest alias body of the one-file cycle, well below the console's line limit.
+const ALIAS_BODY_MAX: usize = 200;
+
+/// The crosshair cycle inside `autoexec.cfg`: the values of each step go into short aliases
+/// (`aes_xhair_<n>_<part>`), and `aes_xhair_<n>` runs them and moves `nextcross` on.
+fn render_cycle_inline(items: &[&Crosshair]) -> Vec<String> {
+    let mut lines = Vec::new();
+    if items.is_empty() {
+        return lines;
+    }
+    lines.push(format!(
+        "{CYCLE_HEADER}{}",
+        items
+            .iter()
+            .map(|c| c.id.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
+    ));
+    let n = items.len();
+    for (i, c) in items.iter().enumerate() {
+        let step = i + 1;
+        lines.push(format!("// ----- {step}/{n}: {} -----", echo_text(&c.name)));
+        let mut parts: Vec<String> = Vec::new();
+        let mut current = String::new();
+        for (name, value) in &c.values {
+            if value.is_empty() || value.contains(char::is_whitespace) {
+                lines.push(format!(
+                    "// {}  (value cannot go into an alias)",
+                    convar_line(name, value)
+                ));
+                continue;
+            }
+            let command = format!("{name} {value}");
+            if !current.is_empty() && current.len() + 2 + command.len() > ALIAS_BODY_MAX {
+                parts.push(std::mem::take(&mut current));
+            }
+            if !current.is_empty() {
+                current.push_str("; ");
+            }
+            current.push_str(&command);
+        }
+        if !current.is_empty() {
+            parts.push(current);
+        }
+        let mut run: Vec<String> = Vec::new();
+        for (p, body) in parts.iter().enumerate() {
+            let alias = format!("aes_xhair_{step}_{}", p + 1);
+            lines.push(format!("alias {alias} \"{body}\""));
+            run.push(alias);
+        }
+        run.push(format!(
+            "echo [autoexec] crosshair {step}/{n}: {}",
+            echo_text(&c.name)
+        ));
+        run.push(format!("alias {CYCLE_ALIAS} aes_xhair_{}", step % n + 1));
+        lines.push(format!("alias aes_xhair_{step} \"{}\"", run.join("; ")));
+    }
+    lines.push(format!("alias {CYCLE_ALIAS} aes_xhair_1"));
     lines
 }
 
@@ -1156,6 +1346,24 @@ pub fn render_cycle(
 /// The written cycle files no longer match the list (a crosshair of the cycle was changed,
 /// renamed or deleted since the last write). Comments and blank lines are ignored.
 pub fn cycle_outdated(cfg_dir: &Path, list: &[Crosshair]) -> bool {
+    let autoexec = fs::read_to_string(cfg_dir.join(AUTOEXEC))
+        .or_else(|_| fs::read_to_string(cfg_dir.join(AUTOEXEC_DISABLED)));
+    if let Ok(text) = &autoexec
+        && read_layout(text) == Layout::Single
+    {
+        let ids = read_cycle_ids(text);
+        let items: Vec<&Crosshair> = ids
+            .iter()
+            .filter_map(|id| list.iter().find(|c| &c.id == id))
+            .collect();
+        if items.len() != ids.len() {
+            return true;
+        }
+        let have: HashSet<&str> = text.lines().map(str::trim).collect();
+        return render_cycle_inline(&items)
+            .iter()
+            .any(|l| !l.starts_with("//") && !have.contains(l.as_str()));
+    }
     let Ok(text) = fs::read_to_string(cfg_dir.join(CYCLE)) else {
         return false;
     };
@@ -1194,21 +1402,35 @@ pub fn render(input: &RenderInput) -> Rendered {
     let index = MenuIndex::new(input.schema);
     let mut ledger = Ledger::default();
     let mut files = Vec::new();
-    for module in MODULES {
-        let lines = if module == Module::Binds {
-            render_binds(input, &index, &mut ledger)
-        } else {
-            render_convar_module(module, input, &index, &mut ledger)
-        };
-        files.push((module.path(), lines.join("\n") + "\n"));
+    let modules: Vec<(Module, Vec<String>)> = MODULES
+        .into_iter()
+        .map(|module| {
+            let lines = if module == Module::Binds {
+                render_binds(input, &index, &mut ledger)
+            } else {
+                render_convar_module(module, input, &index, &mut ledger)
+            };
+            (module, lines)
+        })
+        .collect();
+    match input.desired.layout {
+        Layout::Modules => {
+            for (module, lines) in &modules {
+                files.push((module.path(), lines.join("\n") + "\n"));
+            }
+            files.extend(render_cycle(&cycle_items(input), &|file, description| {
+                header(input, file, description)
+            }));
+            files.push((
+                AUTOEXEC.to_owned(),
+                render_autoexec(input).join("\n") + "\n",
+            ));
+        }
+        Layout::Single => files.push((
+            AUTOEXEC.to_owned(),
+            render_single(input, &modules).join("\n") + "\n",
+        )),
     }
-    files.extend(render_cycle(&cycle_items(input), &|file, description| {
-        header(input, file, description)
-    }));
-    files.push((
-        AUTOEXEC.to_owned(),
-        render_autoexec(input).join("\n") + "\n",
-    ));
 
     let mut expected: Vec<String> = Vec::new();
     expected.extend(
@@ -1502,6 +1724,7 @@ mod tests {
             game: &stock,
             video: &video,
             crosshairs: &[],
+            exec_custom: true,
             now: "2026-12-07 22:00:00",
         };
         let r = render(&input);
@@ -1566,6 +1789,7 @@ mod tests {
             game: &stock,
             video: &[],
             crosshairs: &[],
+            exec_custom: true,
             now: "2026-12-07 22:00:00",
         };
         let r = render(&input);
