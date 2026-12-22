@@ -62,12 +62,50 @@ async fn detect_environment() -> Result<steam::Environment, String> {
     steam::detect()
 }
 
+/// Marker file next to the exe of the Windows portable build (the release zip has it).
+const PORTABLE_MARKER: &str = "portable.txt";
+
+/// Folder of the exe when it is the portable build.
+fn portable_dir() -> Option<std::path::PathBuf> {
+    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    dir.join(PORTABLE_MARKER).is_file().then_some(dir)
+}
+
+/// App data: `data` next to the exe for the portable build, the system's app data folder
+/// otherwise.
+fn data_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    match portable_dir() {
+        Some(dir) => Ok(dir.join("data")),
+        None => app.path().app_data_dir().map_err(|e| e.to_string()),
+    }
+}
+
 fn paths_file(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    Ok(app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("paths.json"))
+    Ok(data_dir(app)?.join("paths.json"))
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InstallInfo {
+    version: String,
+    portable: bool,
+    /// The updater can replace this copy (installed on Windows, or an AppImage). Otherwise a
+    /// new version is only offered as a download link.
+    self_update: bool,
+    data_dir: String,
+}
+
+#[tauri::command]
+fn install_info(app: tauri::AppHandle) -> Result<InstallInfo, String> {
+    let portable = portable_dir().is_some();
+    let self_update = !portable
+        && (cfg!(windows) || (cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some()));
+    Ok(InstallInfo {
+        version: app.package_info().version.to_string(),
+        portable,
+        self_update,
+        data_dir: data_dir(&app)?.to_string_lossy().into_owned(),
+    })
 }
 
 /// Folders chosen by hand (`null` = detect automatically). A wrong folder is refused; when only
@@ -682,8 +720,10 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
-            let data = app.path().app_data_dir()?;
+            let data = data_dir(app.handle())?;
             if let Some(o) = std::fs::read_to_string(data.join("paths.json"))
                 .ok()
                 .and_then(|t| serde_json::from_str::<steam::PathOverrides>(&t).ok())
@@ -711,6 +751,7 @@ pub fn run() {
             set_autoexec,
             list_backups,
             list_originals,
+            install_info,
             restore_backup,
             delete_backups,
             list_profiles,

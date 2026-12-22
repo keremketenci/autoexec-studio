@@ -38,5 +38,16 @@
     "copyright": "Copyright © 2026 Kerem Ketenci",
     "shortDescription": "Manage Counter-Strike 2 settings as cfg files",
     "longDescription": "Reads your Counter-Strike 2 settings, shows them like the in-game settings menu and writes them as modular cfg files executed by autoexec.cfg."
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM3NUUxQzI1MDg2RUM4NTkKUldSWnlHNElKUnhleDk3U2VGRXhuRnhETTE5K0Jpa05Jak8rSlN1TFF5R2Z0UzkrR2FiUXYzR3kK",
+      "endpoints": [
+        "https://github.com/keremketenci/autoexec-studio/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

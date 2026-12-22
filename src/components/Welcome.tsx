@@ -267,7 +267,10 @@ function LayoutStep({ onNext }: { onNext: (layout: Layout) => void }) {
   const { t } = useTranslation();
   const { values } = useGameData();
   const written = values?.account.desired.layout ?? "modules";
-  const [choice, setChoice] = useState<Layout>(written);
+  // Follows the written layout until the user picks one (the values may still be loading)
+  const [picked, setPicked] = useState<Layout | null>(null);
+  const choice = picked ?? written;
+  const setChoice = setPicked;
   const options: { value: Layout; icon: typeof Files }[] = [
     { value: "modules", icon: Files },
     { value: "single", icon: FileText },
@@ -285,7 +288,7 @@ function LayoutStep({ onNext }: { onNext: (layout: Layout) => void }) {
             aria-pressed={choice === value}
             onClick={() => setChoice(value)}
             className={
-              "space-y-2 rounded-lg border p-4 text-left text-sm transition-colors " +
+              "flex flex-col justify-start gap-2 rounded-lg border p-4 text-left text-sm transition-colors " +
               (choice === value
                 ? "border-primary bg-primary/5 ring-2 ring-primary/30"
                 : "hover:bg-muted/50")

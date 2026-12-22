@@ -34,6 +34,16 @@ based on the `tauri-react-ts` template.
 
 Download the installer (`.exe` or `.msi`) from the [Releases](../../releases) page and run it.
 
+**Portable:** `..._x64-portable.zip` needs no installation. Unzip it anywhere (a USB stick works
+too) and start `Autoexec Studio.exe`; profiles, backups and the crosshair list are stored in a
+`data` folder next to it, as long as `portable.txt` stays there. On Linux the `.AppImage` is the
+portable one.
+
+**Updates:** at start the app looks at the version file of the GitHub releases (nothing is
+sent; turn it off in the settings). When a new version is out it asks first; installed copies
+and the AppImage then update themselves, the portable zip and `.deb` / `.rpm` get a download
+link. Updates are signed, and the app only installs ones signed with the project's key.
+
 Linux packages (`.AppImage`, `.deb`, `.rpm`) are on the same page. They are built
 automatically but not tested on a real Linux machine yet: Steam is looked for in the usual
 places (`~/.local/share/Steam`, `~/.steam/steam`, Flatpak, Snap), and the folders can be

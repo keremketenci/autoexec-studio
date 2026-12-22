@@ -1316,6 +1316,83 @@ mod tests {
 mod local_install {
     use super::*;
 
+    /// Both layouts must run exactly the same commands with the real settings: every convar,
+    /// bind and unbind of the module files is in the one-file autoexec.cfg, in the same order,
+    /// and nothing else (the crosshair cycle aliases aside).
+    #[test]
+    #[ignore]
+    fn one_file_matches_modules_local() {
+        let env = crate::steam::detect().expect("CS2 install");
+        let schema = crate::store::bundled();
+        let app_data = std::env::var("APPDATA")
+            .map(|d| PathBuf::from(d).join("com.keremketenci.autoexecstudio"))
+            .unwrap_or_default();
+        let crosshairs = crate::crosshairs::Crosshairs::new(&app_data).list();
+        for account in &env.accounts {
+            let settings = crate::state::read_account(&env, account);
+            let commands = |layout: Layout| {
+                let edits = Edits {
+                    layout: Some(layout),
+                    ..Default::default()
+                };
+                let p = plan(&Context {
+                    env: &env,
+                    account,
+                    schema: &schema,
+                    settings: &settings,
+                    edits: &edits,
+                    crosshairs: &crosshairs,
+                    game_running: Some(true),
+                });
+                assert!(p.errors.is_empty(), "{:?}", p.errors);
+                // Module files in exec order, then autoexec.cfg (one file: only autoexec.cfg)
+                let names: Vec<String> = MODULES
+                    .iter()
+                    .map(|m| m.path())
+                    .chain([AUTOEXEC.to_owned()])
+                    .filter(|n| p.files.iter().any(|f| &f.name == n))
+                    .collect();
+                let mut out = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+                for name in names {
+                    let text = p.files.iter().find(|f| f.name == *name).unwrap();
+                    let parsed = cfgfile::parse(text.new.as_deref().unwrap_or_default());
+                    out.0.extend(parsed.convars);
+                    out.1.extend(parsed.binds);
+                    out.2.extend(parsed.unbinds);
+                    out.3.extend(parsed.aliases);
+                }
+                out
+            };
+            let modules = commands(Layout::Modules);
+            let single = commands(Layout::Single);
+            assert!(!modules.0.is_empty() && !modules.1.is_empty());
+            assert_eq!(
+                modules.0, single.0,
+                "convars of account {}",
+                account.account_id
+            );
+            assert_eq!(
+                modules.1, single.1,
+                "binds of account {}",
+                account.account_id
+            );
+            assert_eq!(
+                modules.2, single.2,
+                "unbinds of account {}",
+                account.account_id
+            );
+            println!(
+                "account {}: {} convars, {} binds, {} unbinds identical; aliases modules {:?}, one file {}",
+                account.account_id,
+                modules.0.len(),
+                modules.1.len(),
+                modules.2.len(),
+                modules.3,
+                single.3.len()
+            );
+        }
+    }
+
     #[test]
     #[ignore]
     fn preview_local() {

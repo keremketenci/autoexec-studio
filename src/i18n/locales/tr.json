@@ -1,7 +1,7 @@
 {
   "settings": {
     "title": "Ayarlar",
-    "description": "Uygulama ayarları: dil, tema ve klasörler.",
+    "description": "Uygulama ayarları: dil, tema, klasörler ve güncellemeler.",
     "language": "Dil",
     "theme": "Tema",
     "paths": "Bulunan kurulum",
@@ -456,5 +456,25 @@
       "cancelSelect": "Menüyü kapat / iptal",
       "quitPrompt": "Oyundan çık (önce sorar)"
     }
+  },
+  "appUpdate": {
+    "title": "Güncellemeler",
+    "version": "Sürüm {{version}}",
+    "portable": "taşınabilir",
+    "portableData": "Profiller, yedekler ve crosshair listesi programın yanında saklanır: {{dir}}",
+    "atStart": "Açılışta yeni sürümü kontrol et",
+    "privacy": "Sadece uygulamanın GitHub sürümlerindeki sürüm dosyasını okur. Hiçbir şey gönderilmez ve oyuna dokunulmaz.",
+    "checkNow": "Şimdi kontrol et",
+    "upToDate": "En yeni sürümü kullanıyorsunuz.",
+    "found": "{{version}} sürümü mevcut.",
+    "available": "Autoexec Studio {{version}} çıktı (sizdeki: {{current}}).",
+    "notes": "Yenilikler",
+    "install": "Kur ve yeniden başlat",
+    "download": "İndir",
+    "installing": "Kuruluyor…",
+    "downloading": "İndiriliyor… %{{percent}}",
+    "later": "Sonra",
+    "checkFailed": "Güncellemeler kontrol edilemedi: internet bağlantısı yok ya da en yeni sürümde güncelleme bilgisi bulunmuyor.",
+    "installFailed": "Güncelleme kurulamadı. Tekrar deneyin ya da sürüm sayfasından indirin."
   }
 }

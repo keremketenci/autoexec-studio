@@ -23,7 +23,10 @@ files. Full spec and milestones: see README "Status". Personal paths and account
 
 ## Hard rules
 
-- Only read and write files. Never touch the game process, its memory or the network.
+- Only read and write files. Never touch the game process, its memory or the network. The only
+  network access is the app's own update check (user's decision 2026-12-22): `latest.json` of
+  the GitHub releases at start (setting `checkUpdates`, gear panel) and the download after a
+  click; nothing is sent.
 - Never write anything under `Steam\userdata` while `cs2.exe` runs.
 - Never regenerate cfg files automatically; show the changes and back up first.
 - `custom.cfg` is the user's: created once, never overwritten. Only deleted when the user asks
@@ -64,7 +67,7 @@ files. Full spec and milestones: see README "Status". Personal paths and account
   `<CS2>\CLAUDE.md` (old notes) was removed on 2026-12-08 too, copy in the app backups ("Remove
   CLAUDE.md from the CS2 folder"). Never put notes or other non-game files into the game folders.
 
-## Game menu data (verified on build 27045800, menu unchanged on 27215354)
+## Game menu data (verified on build 27045800, menu unchanged on 27215354 and 27459479)
 
 - `pak01_dir.vpk` (VPK v2). Menu layouts: `panorama/layout/settings/*.vxml_c`, resource block
   `LaCo` = KV3 v5, LZ4 block-compressed buffers, key `m_AST` (nodes with `eType` PANEL /
@@ -285,6 +288,20 @@ files. Full spec and milestones: see README "Status". Personal paths and account
   e.g. `viewmodel_presetpos 0` from "take the game value").
 - Convar defaults: taken from console output (Advanced > Default values: helper cfg
   `autoexec_studio_help.cfg` with `help` lines, the user pastes the console text).
+
+## Updates and portable build (2026-12-22)
+
+- `tauri-plugin-updater`: endpoint `releases/latest/download/latest.json`, public key in
+  `tauri.conf.json`. Updater artifacts are only built in CI (`--config
+  src-tauri/tauri.release.conf.json`), signed with the secret `TAURI_SIGNING_PRIVATE_KEY`
+  (no password); local `tauri build` works without the key. Losing the private key means
+  installed copies can no longer update (new key = manual download once). UI:
+  `src/components/AppUpdate.tsx` (provider, banner under the header, gear panel section).
+  Drafts are not "latest": updates reach users when the release is published.
+- Portable Windows build: CI zips `target/release/autoexec-studio.exe` with
+  `packaging/portable.txt`; the marker next to the exe makes `lib::data_dir` use `<exe dir>/data`
+  (localStorage settings stay in WebView2's folder). `install_info.self_update` is false for it
+  and for Linux outside an AppImage: the banner links to the release page instead.
 
 ## Before a public release (remind the user when asked what is left)
 

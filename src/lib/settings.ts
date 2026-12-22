@@ -8,6 +8,8 @@ export interface Settings {
   accountId: number | null;
   /** The first-start welcome screen was finished (or skipped). */
   welcomeDone: boolean;
+  /** Look for a new app version on GitHub at start. */
+  checkUpdates: boolean;
 }
 
 export const THEMES: Theme[] = ["light", "dark", "system"];
@@ -27,7 +29,13 @@ function detectLanguage(): Language {
 }
 
 function getDefaultSettings(): Settings {
-  return { theme: "system", language: detectLanguage(), accountId: null, welcomeDone: false };
+  return {
+    theme: "system",
+    language: detectLanguage(),
+    accountId: null,
+    welcomeDone: false,
+    checkUpdates: true,
+  };
 }
 
 export function loadSettings(): Settings {
@@ -47,6 +55,7 @@ export function loadSettings(): Settings {
           ? parsed.accountId
           : defaults.accountId,
       welcomeDone: parsed.welcomeDone === true,
+      checkUpdates: parsed.checkUpdates !== false,
     };
   } catch {
     return defaults;

@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Settings as SettingsIcon } from "lucide-react";
+import { Loader2, RefreshCw, Settings as SettingsIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shadcn/ui/button";
+import { Switch } from "@/shadcn/ui/switch";
+import { useAppUpdate } from "@/components/AppUpdate";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shadcn/ui/sheet";
 import { EnvironmentInfo } from "@/components/EnvironmentInfo";
 import { PathSettings } from "@/components/PathSettings";
@@ -79,6 +81,8 @@ export function SettingsPanel() {
               <EnvironmentInfo />
             </section>
 
+            <UpdateSettings />
+
             <section>
               <Button
                 size="sm"
@@ -95,5 +99,60 @@ export function SettingsPanel() {
         </SheetContent>
       </Sheet>
     </>
+  );
+}
+
+/** Version, the start-up update check and "check now". */
+function UpdateSettings() {
+  const { t } = useTranslation();
+  const { settings, updateSettings } = useSettings();
+  const { info, status, update, error, check } = useAppUpdate();
+  const checking = status === "checking";
+
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-medium">{t("appUpdate.title")}</h3>
+      <p className="text-sm text-muted-foreground">
+        {t("appUpdate.version", { version: info?.version ?? "?" })}
+        {info?.portable && ` · ${t("appUpdate.portable")}`}
+      </p>
+      {info?.portable && (
+        <p className="break-all text-xs text-muted-foreground">
+          {t("appUpdate.portableData", { dir: info.dataDir })}
+        </p>
+      )}
+      <label className="flex items-center gap-2 text-sm">
+        <Switch
+          checked={settings.checkUpdates}
+          onCheckedChange={(checkUpdates) => updateSettings({ checkUpdates })}
+        />
+        {t("appUpdate.atStart")}
+      </label>
+      <p className="text-xs text-muted-foreground">{t("appUpdate.privacy")}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" disabled={checking} onClick={() => void check()}>
+          {checking ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <RefreshCw className="size-4" />
+          )}
+          {t("appUpdate.checkNow")}
+        </Button>
+        {status === "none" && (
+          <span className="text-xs text-muted-foreground">{t("appUpdate.upToDate")}</span>
+        )}
+        {status === "available" && update && (
+          <span className="text-xs font-medium">
+            {t("appUpdate.found", { version: update.version })}
+          </span>
+        )}
+      </div>
+      {status === "error" && (
+        <p className="text-xs text-destructive">
+          {t(update ? "appUpdate.installFailed" : "appUpdate.checkFailed")}
+          <span className="block break-all text-muted-foreground">{error}</span>
+        </p>
+      )}
+    </section>
   );
 }

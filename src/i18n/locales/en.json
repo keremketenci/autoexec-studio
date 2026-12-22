@@ -1,7 +1,7 @@
 {
   "settings": {
     "title": "Settings",
-    "description": "App settings: language, theme and folders.",
+    "description": "App settings: language, theme, folders and updates.",
     "language": "Language",
     "theme": "Theme",
     "paths": "Detected install",
@@ -456,5 +456,25 @@
       "cancelSelect": "Close menu / cancel",
       "quitPrompt": "Quit the game (asks first)"
     }
+  },
+  "appUpdate": {
+    "title": "Updates",
+    "version": "Version {{version}}",
+    "portable": "portable",
+    "portableData": "Profiles, backups and the crosshair list are stored next to the program: {{dir}}",
+    "atStart": "Check for a new version at start",
+    "privacy": "Only reads the version file of the app's GitHub releases. Nothing is sent, and the game is never touched.",
+    "checkNow": "Check now",
+    "upToDate": "You have the newest version.",
+    "found": "Version {{version}} is available.",
+    "available": "Autoexec Studio {{version}} is available (you have {{current}}).",
+    "notes": "What's new",
+    "install": "Install and restart",
+    "download": "Download",
+    "installing": "Installing…",
+    "downloading": "Downloading… {{percent}} %",
+    "later": "Later",
+    "checkFailed": "Could not check for updates: no internet connection, or the newest release has no update information.",
+    "installFailed": "The update could not be installed. Try again, or download it from the release page."
   }
 }

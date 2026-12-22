@@ -1,11 +1,11 @@
 {
   "format": 2,
   "game": {
-    "buildId": "27215354",
-    "clientVersion": "2000952",
-    "patchVersion": "1.42.0.1"
+    "buildId": "27459479",
+    "clientVersion": "2000955",
+    "patchVersion": "1.42.0.2"
   },
-  "extractedAt": "2026-12-08T12:10:46.754014600+00:00",
+  "extractedAt": "2026-12-22T18:19:33.556651+00:00",
   "tabs": [
     {
       "id": "VideoSettings",
