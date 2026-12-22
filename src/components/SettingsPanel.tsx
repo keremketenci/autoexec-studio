@@ -130,7 +130,12 @@ function UpdateSettings() {
       </label>
       <p className="text-xs text-muted-foreground">{t("appUpdate.privacy")}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" disabled={checking} onClick={() => void check()}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={checking || status === "installing"}
+          onClick={() => void check()}
+        >
           {checking ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (

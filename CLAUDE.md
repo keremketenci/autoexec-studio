@@ -299,8 +299,12 @@ files. Full spec and milestones: see README "Status". Personal paths and account
   `src/components/AppUpdate.tsx` (provider, banner under the header, gear panel section).
   Drafts are not "latest": updates reach users when the release is published.
 - Portable Windows build: CI zips `target/release/autoexec-studio.exe` with
-  `packaging/portable.txt`; the marker next to the exe makes `lib::data_dir` use `<exe dir>/data`
-  (localStorage settings stay in WebView2's folder). `install_info.self_update` is false for it
+  `packaging/portable.txt`. With the marker next to the exe (Windows only, `portable::data_dir`),
+  `run` sets `app_directories_override = Root(<exe dir>/data)`: `app_data_dir()` (so
+  `lib::data_dir`: profiles, backups, ...) and the WebView2 data (localStorage: theme, language,
+  `checkUpdates`, `welcomeDone`, account) are all there. Up to v1.2.0 localStorage stayed in
+  `%LOCALAPPDATA%`, so portable users get the welcome screen once more after updating (it skips
+  existing profiles and writes nothing to the game). `install_info.self_update` is false for it
   and for Linux outside an AppImage: the banner links to the release page instead.
 
 ## Before a public release (remind the user when asked what is left)

@@ -1,8 +1,9 @@
 Autoexec Studio, portable build
 
-This file makes the program portable: while it sits next to "Autoexec Studio.exe", profiles,
-backups and the crosshair list are stored in the "data" folder here instead of %APPDATA%.
-Delete it to use the normal app data folder.
+This file makes the program portable: while it sits next to "Autoexec Studio.exe", everything
+the program keeps (profiles, backups, the crosshair list and its settings such as theme and
+language) is stored in the "data" folder here instead of %APPDATA% and %LOCALAPPDATA%.
+Delete it to use the normal app data folders.
 
 Updates: the program tells you when a new version is out; download the new portable zip and
 replace the exe (keep the "data" folder).

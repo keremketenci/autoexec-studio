@@ -72,6 +72,8 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
       setStatus(found ? "available" : "none");
       setDismissed(false);
     } catch (e) {
+      // An error without an update means that the check failed, not the installation
+      setUpdate(null);
       setError(String(e));
       setStatus("error");
     }

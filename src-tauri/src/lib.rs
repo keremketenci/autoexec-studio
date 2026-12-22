@@ -7,6 +7,7 @@ mod extract;
 mod generate;
 mod keyvalues;
 mod platform;
+mod portable;
 mod profile;
 mod report;
 mod schema;
@@ -20,6 +21,7 @@ mod writer;
 use std::sync::Mutex;
 
 use tauri::Manager;
+use tauri::utils::config::AppDirectoriesOverride;
 
 struct AppState {
     store: store::Store,
@@ -62,22 +64,10 @@ async fn detect_environment() -> Result<steam::Environment, String> {
     steam::detect()
 }
 
-/// Marker file next to the exe of the Windows portable build (the release zip has it).
-const PORTABLE_MARKER: &str = "portable.txt";
-
-/// Folder of the exe when it is the portable build.
-fn portable_dir() -> Option<std::path::PathBuf> {
-    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    dir.join(PORTABLE_MARKER).is_file().then_some(dir)
-}
-
-/// App data: `data` next to the exe for the portable build, the system's app data folder
-/// otherwise.
+/// App data folder. For the portable build `run` moves it to `data` next to the exe
+/// (`portable::data_dir`), the same folder older versions used there.
 fn data_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    match portable_dir() {
-        Some(dir) => Ok(dir.join("data")),
-        None => app.path().app_data_dir().map_err(|e| e.to_string()),
-    }
+    app.path().app_data_dir().map_err(|e| e.to_string())
 }
 
 fn paths_file(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
@@ -97,7 +87,7 @@ struct InstallInfo {
 
 #[tauri::command]
 fn install_info(app: tauri::AppHandle) -> Result<InstallInfo, String> {
-    let portable = portable_dir().is_some();
+    let portable = portable::data_dir().is_some();
     let self_update = !portable
         && (cfg!(windows) || (cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some()));
     Ok(InstallInfo {
@@ -717,6 +707,13 @@ fn crosshair_encode(values: std::collections::HashMap<String, String>) -> String
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    // Portable build: every `app.path().app_*_dir()` and the webview's data (localStorage) go
+    // into `<exe dir>/data`, so the settings travel with the profiles and backups
+    if let Some(dir) = portable::data_dir() {
+        context.config_mut().app.app_directories_override = Some(AppDirectoriesOverride::Root(dir));
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -777,6 +774,6 @@ pub fn run() {
             set_paths,
             get_paths
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }
