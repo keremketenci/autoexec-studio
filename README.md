@@ -77,6 +77,11 @@ else goes into the subfolder `autoexec_studio\`:
 
 Files from older versions at the top of the cfg folder are moved there on the next write.
 
+**Your own autoexec.cfg is never deleted.** If you had one before, the first write renames it to
+`autoexec_original.cfg` (same folder, run it with `exec autoexec_original`), keeps a copy in the
+app data folder (`originals`, never deleted automatically; Advanced > Backups shows it) and
+carries its commands over to `custom.cfg`, so they keep running.
+
 **One file instead:** the welcome screen asks, and the "Files" switch at the bottom changes it
 later: with "One file" everything (crosshair cycle included) is in `autoexec.cfg` and nothing
 else is written. `autoexec_studio\custom.cfg` still runs last when you have one. Switching is a

@@ -177,7 +177,10 @@
     "confirmKeep": "{{count}} yedeği sil",
     "deleted_one": "{{count}} yedek silindi.",
     "deleted_other": "{{count}} yedek silindi.",
-    "never": "En yeni 30 yedek tutulur; daha eskiler otomatik silinir."
+    "never": "En yeni 30 yedek tutulur; daha eskiler otomatik silinir.",
+    "originals": "Orijinal dosyalarınız",
+    "originalsHint": "Uygulama değiştirmeden önceki kendi autoexec.cfg dosyanız. Bu kopyalar hiçbir zaman otomatik silinmez.",
+    "openOriginals": "Klasörü aç"
   },
   "keys": {
     "onKeyboard": "Klavyenizde: {{label}}. Oyundaki tuş adı: {{name}} (her klavye düzeninde aynı fiziksel tuş)",
@@ -399,7 +402,9 @@
       "notFound": "Counter-Strike 2 otomatik bulunamadı.",
       "notFoundHint": "Aşağıdan klasörleri seç. CS2 klasörü genelde Steam\\steamapps\\common\\Counter-Strike Global Offensive olur.",
       "retry": "Tekrar ara",
-      "wrong": "Klasör yanlış mı? Elle seç"
+      "wrong": "Klasör yanlış mı? Elle seç",
+      "ownAutoexec": "Zaten kendi autoexec.cfg dosyanız var",
+      "ownAutoexecText": "Hiçbir zaman silinmez. Dosyaları yazana kadar hiçbir şey değişmez; yazınca aynı klasörde autoexec_original.cfg adını alır, bir kopyası uygulamada saklanır (Gelişmiş > Yedekler > Orijinal dosyalarınız) ve içindeki komutlar çalışmaya devam etsin diye custom.cfg'ye taşınır."
     },
     "layout": {
       "title": "Cfg dosyaları nasıl olsun?",

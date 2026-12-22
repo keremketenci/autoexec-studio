@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { FolderOpen, Trash2 } from "lucide-react";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shadcn/ui/button";
 import { useGameData } from "@/components/game/GameData";
-import { deleteBackups, listBackups, restoreBackup, type BackupInfo } from "@/lib/state";
+import {
+  deleteBackups,
+  listBackups,
+  listOriginals,
+  restoreBackup,
+  type BackupInfo,
+} from "@/lib/state";
 
 const SHOWN = 8;
 /** "Keep the newest N" button. */
@@ -26,9 +33,11 @@ export function BackupsPanel() {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [all, setAll] = useState(false);
+  const [originals, setOriginals] = useState<string[]>([]);
 
   const load = useCallback(() => {
     listBackups().then(setBackups, (e) => setMessage({ text: String(e), error: true }));
+    listOriginals().then(setOriginals, () => setOriginals([]));
   }, []);
 
   // Status changes after a write (new header date), so reload the list then
@@ -71,6 +80,31 @@ export function BackupsPanel() {
       <p className="text-muted-foreground">
         {t("backups.description")} {t("backups.never")}
       </p>
+      {originals.length > 0 && (
+        <div className="space-y-1 rounded-md border p-3">
+          <div className="font-medium">{t("backups.originals")}</div>
+          <p className="text-xs text-muted-foreground">{t("backups.originalsHint")}</p>
+          <ul className="space-y-0.5 font-mono text-xs">
+            {originals.map((path) => (
+              <li key={path} className="break-all">
+                {path.split(/[\\/]/).pop()}
+              </li>
+            ))}
+          </ul>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              revealItemInDir(originals[0]).catch((e) =>
+                setMessage({ text: String(e), error: true }),
+              )
+            }
+          >
+            <FolderOpen className="size-4" />
+            {t("backups.openOriginals")}
+          </Button>
+        </div>
+      )}
       {backups && backups.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground">

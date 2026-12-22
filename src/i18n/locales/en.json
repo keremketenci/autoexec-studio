@@ -177,7 +177,10 @@
     "confirmKeep": "Delete {{count}} backups",
     "deleted_one": "Deleted {{count}} backup.",
     "deleted_other": "Deleted {{count}} backups.",
-    "never": "The newest 30 backups are kept; older ones are deleted automatically."
+    "never": "The newest 30 backups are kept; older ones are deleted automatically.",
+    "originals": "Your original files",
+    "originalsHint": "Your own autoexec.cfg as it was before the app replaced it. These copies are never deleted automatically.",
+    "openOriginals": "Open the folder"
   },
   "keys": {
     "onKeyboard": "On your keyboard: {{label}}. Game key name: {{name}} (same physical key on every layout)",
@@ -399,7 +402,9 @@
       "notFound": "Counter-Strike 2 could not be found automatically.",
       "notFoundHint": "Choose the folders below. The CS2 folder is usually Steam\\steamapps\\common\\Counter-Strike Global Offensive.",
       "retry": "Search again",
-      "wrong": "Not the right folder? Choose it by hand"
+      "wrong": "Not the right folder? Choose it by hand",
+      "ownAutoexec": "You already have your own autoexec.cfg",
+      "ownAutoexecText": "It is never deleted. Nothing changes until you write the files; then it is renamed to autoexec_original.cfg in the same folder, a copy is kept in the app (Advanced > Backups > Your original files), and its commands are carried over to custom.cfg so they keep running."
     },
     "layout": {
       "title": "How should the cfg files look?",

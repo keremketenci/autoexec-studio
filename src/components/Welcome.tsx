@@ -138,7 +138,9 @@ function Row({ ok, label, value }: { ok: boolean; label: string; value: string }
 /** Step 1: automatic detection; the folder pickers when it fails (or on request). */
 function FindStep({ onNext }: { onNext: () => void }) {
   const { t } = useTranslation();
-  const { env, error, busy, reload, accountId } = useGameData();
+  const { env, error, busy, reload, accountId, status } = useGameData();
+  // An autoexec.cfg the app did not make: the user's own, kept at the first write
+  const ownAutoexec = !!status && status.autoexec !== "missing" && !status.generatedBy;
   const { updateSettings } = useSettings();
   const [manual, setManual] = useState(false);
 
@@ -208,6 +210,16 @@ function FindStep({ onNext }: { onNext: () => void }) {
               <p className="text-xs text-muted-foreground">{t("welcome.find.accountHint")}</p>
             </div>
           )}
+        </div>
+      )}
+
+      {!searching && found && ownAutoexec && (
+        <div className="flex gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+          <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />
+          <div className="space-y-1">
+            <div className="font-medium">{t("welcome.find.ownAutoexec")}</div>
+            <p className="text-muted-foreground">{t("welcome.find.ownAutoexecText")}</p>
+          </div>
         </div>
       )}
 

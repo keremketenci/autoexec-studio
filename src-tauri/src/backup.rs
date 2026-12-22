@@ -136,6 +136,32 @@ impl Backups {
 impl Backups {
     /// Deletes all but the newest `keep` backups. Called after an operation is complete (never
     /// while a backup is being restored); returns how many were deleted.
+    /// Folder with the user's own files the app replaced (a hand-made `autoexec.cfg`). Never
+    /// pruned, unlike the backups.
+    pub fn originals_dir(&self) -> PathBuf {
+        self.dir
+            .parent()
+            .map_or_else(|| self.dir.join("originals"), |p| p.join("originals"))
+    }
+
+    /// Keeps a copy of a hand-made file in `originals_dir` as `<date_time>_<name>`; nothing is
+    /// added when the same content is there already.
+    pub fn keep_original(&self, name: &str, content: &[u8]) -> Result<PathBuf, String> {
+        let dir = self.originals_dir();
+        fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        if let Ok(entries) = fs::read_dir(&dir) {
+            for e in entries.flatten() {
+                if fs::read(e.path()).is_ok_and(|c| c == content) {
+                    return Ok(e.path());
+                }
+            }
+        }
+        let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S");
+        let path = dir.join(format!("{stamp}_{name}"));
+        fs::write(&path, content).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(path)
+    }
+
     pub fn prune(&self, keep: usize) -> Result<usize, String> {
         let old: Vec<String> = self.list().into_iter().skip(keep).map(|b| b.id).collect();
         if old.is_empty() {

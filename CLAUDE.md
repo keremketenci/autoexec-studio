@@ -28,6 +28,12 @@ files. Full spec and milestones: see README "Status". Personal paths and account
 - Never regenerate cfg files automatically; show the changes and back up first.
 - `custom.cfg` is the user's: created once, never overwritten. Only deleted when the user asks
   for it ("delete the autoexec_studio folder" in one-file mode, backed up first).
+- A hand-made `autoexec.cfg` (or `.disabled`) is never deleted (user's request 2026-12-22, a
+  friend nearly lost theirs): the write keeps it as `cfg/autoexec_original.cfg` (`_2`, ... when
+  taken; `writer::ORIGINAL_AUTOEXEC`) and in `<app data>/originals/` (`Backups::keep_original`,
+  never pruned; Advanced > Backups lists it), and its commands go into the first custom.cfg. The
+  welcome screen says so. Read-only cfg files (some guides suggest it) get the flag cleared
+  before they are replaced (`writer::clear_read_only`).
 
 ## How CS2 stores settings (verified on build 27045800 / patch 1.42.0.1, 2026-12-07)
 

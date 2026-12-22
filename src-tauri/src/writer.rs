@@ -66,6 +66,60 @@ fn is_generated(text: &str) -> bool {
     cfgfile::parse(text).generated_by.is_some()
 }
 
+/// A hand-made `autoexec.cfg` is never deleted: it stays in the cfg folder under this name
+/// (`autoexec_original_2.cfg` and so on when taken) and in `Backups::originals_dir`.
+pub const ORIGINAL_AUTOEXEC: &str = "autoexec_original";
+
+/// Name for keeping `text`: the first free `autoexec_original[_N].cfg`, or the one that
+/// already holds the same text (`None`: nothing to create).
+fn original_name(cfg_dir: &Path, text: &str, taken: &[String]) -> Option<String> {
+    (1..100).find_map(|n| {
+        let name = if n == 1 {
+            format!("{ORIGINAL_AUTOEXEC}.cfg")
+        } else {
+            format!("{ORIGINAL_AUTOEXEC}_{n}.cfg")
+        };
+        if taken.contains(&name) {
+            return None;
+        }
+        match fs::read_to_string(cfg_dir.join(&name)) {
+            Err(_) => Some(Some(name)),
+            Ok(existing) if existing == text => Some(None),
+            Ok(_) => None,
+        }
+    })?
+}
+
+fn is_read_only(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|m| m.permissions().readonly())
+}
+
+/// Read-only files (some autoexec guides suggest it) cannot be replaced or removed otherwise.
+fn clear_read_only(path: &Path) -> Result<(), String> {
+    let Ok(meta) = fs::metadata(path) else {
+        return Ok(());
+    };
+    let mut perms = meta.permissions();
+    if perms.readonly() {
+        #[allow(clippy::permissions_set_readonly_false)]
+        perms.set_readonly(false);
+        fs::set_permissions(path, perms).map_err(|e| io_error(path, &e))?;
+    }
+    Ok(())
+}
+
+fn io_error(path: &Path, e: &std::io::Error) -> String {
+    if e.kind() == std::io::ErrorKind::PermissionDenied {
+        format!(
+            "{}: access denied. Close programs that have the file open; if it keeps failing, your \
+             Windows user may not be allowed to write to this folder ({e}).",
+            path.display()
+        )
+    } else {
+        format!("{}: {e}", path.display())
+    }
+}
+
 /// Edits that set a convar to the value the game saved itself are not checked against the menu:
 /// the game wrote that value, so it accepts it (`viewmodel_presetpos 0` is outside the menu
 /// options). Values with characters that would break the cfg line are still checked.
@@ -139,9 +193,12 @@ pub fn plan(ctx: &Context) -> Plan {
         };
         let note = match &old {
             Some(o) if !is_generated(o) => Some(if name == AUTOEXEC && !custom_exists {
-                "Hand-made file: its commands are carried over to the new custom.cfg.".to_owned()
+                "Your own file: kept as autoexec_original.cfg, and its commands are carried over to \
+                 the new custom.cfg."
+                    .to_owned()
             } else if name == AUTOEXEC {
-                "Hand-made file: replaced. Move your own commands to custom.cfg (a backup is kept)."
+                "Your own file: kept as autoexec_original.cfg. Move the commands you still want to \
+                 custom.cfg."
                     .to_owned()
             } else {
                 "Not made by a generator: replaced (a backup is kept).".to_owned()
@@ -161,6 +218,48 @@ pub fn plan(ctx: &Context) -> Plan {
             new,
             note,
         });
+    }
+    // The user's own autoexec.cfg is kept under a new name, never only replaced
+    let mut taken: Vec<String> = Vec::new();
+    for source in [AUTOEXEC, AUTOEXEC_DISABLED] {
+        let Some(text) = read(source).filter(|t| !is_generated(t)) else {
+            continue;
+        };
+        let replaced = files
+            .iter()
+            .any(|f| f.name == AUTOEXEC && f.action != FileAction::Unchanged);
+        if !replaced && source == AUTOEXEC {
+            continue;
+        }
+        match original_name(cfg_dir, &text, &taken) {
+            Some(name) => {
+                warnings.push(format!(
+                    "Your own {source} is kept as {name} in the cfg folder (run it with \"exec {}\") \
+                     and in the app data folder (originals). It is never deleted.",
+                    name.trim_end_matches(".cfg")
+                ));
+                taken.push(name.clone());
+                files.push(PlannedFile {
+                    path: cfg_dir.join(&name),
+                    name,
+                    action: FileAction::Create,
+                    old: None,
+                    new: Some(text),
+                    note: Some(format!("Your own {source}, kept under a new name.")),
+                });
+            }
+            None => warnings.push(format!(
+                "Your own {source} is already kept as {ORIGINAL_AUTOEXEC}.cfg (or a numbered copy)."
+            )),
+        }
+    }
+    for f in &files {
+        if f.action != FileAction::Create && is_read_only(&f.path) {
+            warnings.push(format!(
+                "{} is read-only: the app clears the read-only flag to change it.",
+                f.name
+            ));
+        }
     }
     // One file: the subfolder stays unless the user asked to delete it
     if remove_folder {
@@ -394,10 +493,11 @@ pub fn check_writable(
 
 pub fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     let tmp = path.with_extension("aes-tmp");
-    fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    fs::write(&tmp, text).map_err(|e| io_error(&tmp, &e))?;
+    clear_read_only(path)?;
     fs::rename(&tmp, path).map_err(|e| {
         let _ = fs::remove_file(&tmp);
-        format!("{}: {e}", path.display())
+        io_error(path, &e)
     })
 }
 
@@ -447,6 +547,15 @@ pub fn apply(
         .chain(also_backup.iter().filter(|p| p.is_file()).cloned())
         .collect();
     let backup = backups.create(&to_backup, "Write cfg files")?;
+    // A hand-made autoexec.cfg also goes where pruning never deletes it
+    for f in &changed {
+        if let Some(old) = f.old.as_deref()
+            && (f.name == AUTOEXEC || f.name == AUTOEXEC_DISABLED)
+            && !is_generated(old)
+        {
+            backups.keep_original(&f.name, old.as_bytes())?;
+        }
+    }
 
     let mut written = Vec::new();
     let mut removed = Vec::new();
@@ -456,7 +565,8 @@ pub fn apply(
     for f in order {
         match (&f.action, &f.new) {
             (FileAction::Remove, _) => {
-                fs::remove_file(&f.path).map_err(|e| format!("{}: {e}", f.path.display()))?;
+                clear_read_only(&f.path)?;
+                fs::remove_file(&f.path).map_err(|e| io_error(&f.path, &e))?;
                 removed.push(f.name.clone());
             }
             (_, Some(text)) => {
@@ -511,12 +621,14 @@ pub fn restore(
             fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
         let tmp = f.original.with_extension("aes-tmp");
-        fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-        fs::rename(&tmp, &f.original).map_err(|e| format!("{}: {e}", f.original.display()))?;
+        fs::write(&tmp, text).map_err(|e| io_error(&tmp, &e))?;
+        clear_read_only(&f.original)?;
+        fs::rename(&tmp, &f.original).map_err(|e| io_error(&f.original, &e))?;
     }
     for p in created {
         if p.is_file() {
-            fs::remove_file(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            clear_read_only(p)?;
+            fs::remove_file(p).map_err(|e| io_error(p, &e))?;
         }
     }
     Ok(safety)
@@ -995,6 +1107,73 @@ mod tests {
         let text = fs::read_to_string(cfg.join(AUTOEXEC)).unwrap();
         assert!(!text.lines().any(|l| l.starts_with("exec ")));
         assert!(!cfg.join(generate::DIR).exists());
+        fs::remove_dir_all(&f.root).unwrap();
+    }
+
+    #[test]
+    fn keeps_a_hand_made_autoexec() {
+        let f = fixture("original");
+        let cfg = &f.env.cfg_dir;
+        let mine = "// my own\nalias jt \"+jump\"\nfps_max 300\n";
+        fs::write(cfg.join(AUTOEXEC), mine).unwrap();
+        // Read-only, as some guides suggest
+        let mut perms = fs::metadata(cfg.join(AUTOEXEC)).unwrap().permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(cfg.join(AUTOEXEC), perms).unwrap();
+        // A different file with the first name exists already
+        fs::write(cfg.join("autoexec_original.cfg"), "other\n").unwrap();
+        let backups = Backups::new(&f.root.join("data"));
+        let edits = Edits::default();
+        let ctx = Context {
+            env: &f.env,
+            account: &f.account,
+            schema: &f.schema,
+            settings: &f.settings,
+            edits: &edits,
+            crosshairs: &[],
+            game_running: Some(false),
+        };
+        let p = plan(&ctx);
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert!(p.warnings.iter().any(|w| w.contains("read-only")));
+        assert!(
+            p.warnings
+                .iter()
+                .any(|w| w.contains("autoexec_original_2.cfg"))
+        );
+        apply(&ctx, &backups, &p.fingerprint, &[]).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(cfg.join("autoexec_original_2.cfg")).unwrap(),
+            mine
+        );
+        assert_eq!(
+            fs::read_to_string(cfg.join("autoexec_original.cfg")).unwrap(),
+            "other\n"
+        );
+        assert!(is_generated(
+            &fs::read_to_string(cfg.join(AUTOEXEC)).unwrap()
+        ));
+        assert!(
+            fs::read_to_string(cfg.join(CUSTOM))
+                .unwrap()
+                .contains("alias jt \"+jump\"")
+        );
+        // A copy outside the pruned backups
+        let kept: Vec<_> = fs::read_dir(backups.originals_dir())
+            .unwrap()
+            .flatten()
+            .collect();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(fs::read_to_string(kept[0].path()).unwrap(), mine);
+        // Generated now: the next write keeps nothing more
+        let again = plan(&ctx);
+        assert!(
+            !again
+                .files
+                .iter()
+                .any(|x| x.name.starts_with(ORIGINAL_AUTOEXEC))
+        );
         fs::remove_dir_all(&f.root).unwrap();
     }
 

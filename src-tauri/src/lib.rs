@@ -270,6 +270,22 @@ async fn list_backups(
     Ok(state.backups.list())
 }
 
+/// The user's own files the app replaced (hand-made `autoexec.cfg`), kept outside the backups.
+#[tauri::command]
+async fn list_originals(state: tauri::State<'_, AppState>) -> Result<Vec<String>, String> {
+    let dir = state.backups.originals_dir();
+    let mut files: Vec<String> = std::fs::read_dir(&dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.path().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    Ok(files)
+}
+
 /// Deletes backups by id; returns how many were deleted.
 #[tauri::command]
 async fn delete_backups(
@@ -694,6 +710,7 @@ pub fn run() {
             apply_write,
             set_autoexec,
             list_backups,
+            list_originals,
             restore_backup,
             delete_backups,
             list_profiles,

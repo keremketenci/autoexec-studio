@@ -220,6 +220,11 @@ export function listBackups(): Promise<BackupInfo[]> {
   return invoke<BackupInfo[]>("list_backups");
 }
 
+/** Full paths of the user's own files the app replaced (never deleted automatically). */
+export function listOriginals(): Promise<string[]> {
+  return invoke<string[]>("list_originals");
+}
+
 export function deleteBackups(ids: string[]): Promise<number> {
   return invoke<number>("delete_backups", { ids });
 }
