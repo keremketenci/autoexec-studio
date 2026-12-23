@@ -40,9 +40,10 @@ list and its own settings such as theme and language) is stored in a `data` fold
 long as `portable.txt` stays there. On Linux the `.AppImage` is the portable one.
 
 **Updates:** at start the app looks at the version file of the GitHub releases (nothing is
-sent; turn it off in the settings). When a new version is out it asks first; installed copies
-and the AppImage then update themselves, the portable zip and `.deb` / `.rpm` get a download
-link. Updates are signed, and the app only installs ones signed with the project's key.
+sent; turn it off in the settings). When a new version is out it asks first; installed copies,
+the portable build and the AppImage then update themselves, `.deb` / `.rpm` get a download link.
+The portable build only replaces its exe, in a folder it can write to; `data` and other files
+stay as they are. Updates are signed, and the app only installs ones signed with the project's key.
 
 Linux packages (`.AppImage`, `.deb`, `.rpm`) are on the same page. They are built
 automatically but not tested on a real Linux machine yet: Steam is looked for in the usual
@@ -148,8 +149,9 @@ cargo clippy --all-targets
 1. Set the same version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`
    (run a build afterwards so `package-lock.json` and `Cargo.lock` follow).
 2. Commit, then push a tag such as `v0.2.0`. The release workflow builds the installers
-   for Windows and Linux and attaches them to a draft release.
-3. Check the draft on GitHub and publish it.
+   for Windows and Linux and the portable zip and attaches them to a draft release. If a job
+   fails, use "Re-run failed jobs": all files go into the same release.
+3. When every job is done, check the draft on GitHub and publish it.
 
 ## Known notes
 

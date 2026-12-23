@@ -475,6 +475,8 @@
     "downloading": "İndiriliyor… %{{percent}}",
     "later": "Sonra",
     "checkFailed": "Güncellemeler kontrol edilemedi: internet bağlantısı yok ya da en yeni sürümde güncelleme bilgisi bulunmuyor.",
-    "installFailed": "Güncelleme kurulamadı. Tekrar deneyin ya da sürüm sayfasından indirin."
+    "installFailed": "Güncelleme kurulamadı. Tekrar deneyin ya da sürüm sayfasından indirin.",
+    "noPortableFile": "Bu sürümde taşınabilir programı güncelleyecek dosya yok. Elle indirebilirsiniz.",
+    "folderNotWritable": "Programın klasörüne yazılamadığı için güncelleme oraya kurulamıyor. Elle indirebilirsiniz."
   }
 }

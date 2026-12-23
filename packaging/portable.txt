@@ -5,5 +5,7 @@ the program keeps (profiles, backups, the crosshair list and its settings such a
 language) is stored in the "data" folder here instead of %APPDATA% and %LOCALAPPDATA%.
 Delete it to use the normal app data folders.
 
-Updates: the program tells you when a new version is out; download the new portable zip and
-replace the exe (keep the "data" folder).
+Keep the program in a folder you can write to (not "Program Files").
+
+Updates: the program tells you when a new version is out and installs it after a click. Only
+the exe is replaced; the "data" folder and everything else here stays as it is.

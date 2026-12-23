@@ -8,6 +8,8 @@ mod generate;
 mod keyvalues;
 mod platform;
 mod portable;
+#[cfg(windows)]
+mod portable_update;
 mod profile;
 mod report;
 mod schema;
@@ -79,20 +81,19 @@ fn paths_file(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
 struct InstallInfo {
     version: String,
     portable: bool,
-    /// The updater can replace this copy (installed on Windows, or an AppImage). Otherwise a
-    /// new version is only offered as a download link.
+    /// This copy can update itself: on Windows (the portable build with `portable_update.rs`) or
+    /// as an AppImage. Otherwise a new version is only offered as a download link.
     self_update: bool,
     data_dir: String,
 }
 
 #[tauri::command]
 fn install_info(app: tauri::AppHandle) -> Result<InstallInfo, String> {
-    let portable = portable::data_dir().is_some();
-    let self_update = !portable
-        && (cfg!(windows) || (cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some()));
+    let self_update =
+        cfg!(windows) || (cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some());
     Ok(InstallInfo {
         version: app.package_info().version.to_string(),
-        portable,
+        portable: portable::data_dir().is_some(),
         self_update,
         data_dir: data_dir(&app)?.to_string_lossy().into_owned(),
     })
@@ -707,6 +708,9 @@ fn crosshair_encode(values: std::collections::HashMap<String, String>) -> String
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    portable_update::clean_up();
+
     let mut context = tauri::generate_context!();
     // Portable build: every `app.path().app_*_dir()` and the webview's data (localStorage) go
     // into `<exe dir>/data`, so the settings travel with the profiles and backups
@@ -749,6 +753,12 @@ pub fn run() {
             list_backups,
             list_originals,
             install_info,
+            #[cfg(windows)]
+            portable_update::portable_update_problem,
+            #[cfg(windows)]
+            portable_update::download_portable_update,
+            #[cfg(windows)]
+            portable_update::install_portable_update,
             restore_backup,
             delete_backups,
             list_profiles,

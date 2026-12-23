@@ -304,8 +304,19 @@ files. Full spec and milestones: see README "Status". Personal paths and account
   `lib::data_dir`: profiles, backups, ...) and the WebView2 data (localStorage: theme, language,
   `checkUpdates`, `welcomeDone`, account) are all there. Up to v1.2.0 localStorage stayed in
   `%LOCALAPPDATA%`, so portable users get the welcome screen once more after updating (it skips
-  existing profiles and writes nothing to the game). `install_info.self_update` is false for it
-  and for Linux outside an AppImage: the banner links to the release page instead.
+  existing profiles and writes nothing to the game). `install_info.self_update` is false only for
+  Linux outside an AppImage: the banner links to the release page instead.
+- The portable build updates itself (2026-12-23, `src-tauri/src/portable_update.rs`, the same file
+  as in the tauri-react-ts template): the updater plugin would run setup.exe and install a second
+  copy, so it only downloads and verifies the zip (`latest.json` entry `windows-x86_64-portable`,
+  signature bound to the version by `restore_update`). Then the running exe is renamed to
+  `autoexec-studio-update.old`, the new one gets its name (also when the user renamed it) and is
+  started; any failure puts the old exe back, the next start deletes it. Nothing else next to the
+  exe is touched. Without write access or without the entry the banner says so and links to the
+  release page (`portable_update_problem`). Copies up to v1.2.1 still need one download by hand.
+- Release workflow: the job `release` makes the draft once and all builds upload to its id (a
+  build that ran again after publishing used to make a second draft), `portable-update` runs last
+  and adds the portable entry to `latest.json`.
 
 ## Before a public release (remind the user when asked what is left)
 
