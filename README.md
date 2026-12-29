@@ -102,7 +102,8 @@ until you delete it with the button next to the switch: that deletes the whole f
 
 Video settings are written to `cs2_video.txt` in the account's userdata folder, only while the
 game is closed and always with a backup. Backups, profiles and the crosshair list stay in the
-app data folder (`%APPDATA%\com.keremketenci.autoexecstudio`).
+app data folder (`%APPDATA%\com.keremketenci.autoexecstudio`, in the portable build the `data`
+folder next to the exe).
 
 ## Project layout
 
@@ -119,12 +120,17 @@ app data folder (`%APPDATA%\com.keremketenci.autoexecstudio`).
 - `src-tauri/src/state.rs`: current values of an account, game running / autoexec status
 - `src-tauri/src/cfgfile.rs`, `generate.rs`, `writer.rs`, `backup.rs`, `profile.rs`: cfg reader, cfg generation and validation, preview / write / restore, backups, profiles
 - `src-tauri/src/update.rs`: menu diff between two game builds and re-validation of the cfg values
+- `src-tauri/src/portable.rs`: the `data` folder of the portable Windows build
+- `src-tauri/src/portable_update.rs`: replaces the exe of the portable build with a new version
 - `src-tauri/src/defaults.rs`: convar defaults read from pasted console `help` output
 - `src-tauri/src/crosshairs.rs`: the crosshair list and its cycle selection
 - `src-tauri/src/crosshair.rs`: crosshair share code encode / decode (layout from akiver/csgo-sharecode, MIT)
 - `src/components/game/`: the settings menu UI (tabs, rows, search, status bar)
 - `src/components/Welcome.tsx`: first-start screen
+- `src/components/AppUpdate.tsx`: in-app updates (check, install, banner)
 - `src-tauri/fixtures/schema/snapshot.json`: schema of one game build, test fixture and offline fallback
+- `packaging/portable.txt`: goes into the portable zip and makes the build portable
+- `.github/workflows/release.yml`: builds the installers, the portable zip and `latest.json`
 
 ## One-time machine setup
 
@@ -151,7 +157,8 @@ cargo clippy --all-targets
 2. Commit, then push a tag such as `v0.2.0`. The release workflow builds the installers
    for Windows and Linux and the portable zip and attaches them to a draft release. If a job
    fails, use "Re-run failed jobs": all files go into the same release.
-3. When every job is done, check the draft on GitHub and publish it.
+3. When every job is done, check the draft on GitHub and publish it. Installed and portable copies
+   only see the update once it is published.
 
 ## Known notes
 
